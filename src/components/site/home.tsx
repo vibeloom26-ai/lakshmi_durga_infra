@@ -141,19 +141,19 @@ export function HomePage() {
       <section className="studio-band">
         <img src={images.living} alt="Living room design concept" loading="lazy" />
         <div>
-          <div className="eyebrow text-bronze">The 3D design experience</div>
+          <div className="eyebrow text-bronze">Materials that shape spaces</div>
           <h2>
-            See your space.
+            Find the right finish.
             <br />
-            <em>Before it becomes real.</em>
+            <em>Make it your own.</em>
           </h2>
           <p>
-            Explore room layouts, materials and lighting in our interactive concept studio. A new
-            perspective on your future space.
+            Explore architectural materials, interior systems, and exterior finishes in our product
+            catalogue.
           </p>
           <Button variant="heroOutline" asChild className="mt-6">
-            <Link to="/design-studio">
-              Enter the 3D Studio <Box />
+            <Link to="/products">
+              Explore Products <ArrowUpRight />
             </Link>
           </Button>
         </div>

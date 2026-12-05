@@ -1,10 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { StudioPage } from "@/components/site/studio";
-import { pageHead } from "@/lib/platform/metadata";
+﻿import { createFileRoute, redirect } from "@tanstack/react-router";
+
 export const Route = createFileRoute("/design-studio")({
-  head: () => pageHead("3D Design Studio", "Explore an interactive interior room concept."),
-  component: Page,
+  beforeLoad: () => {
+    throw redirect({ to: "/products" });
+  },
 });
-function Page() {
-  return <StudioPage />;
-}

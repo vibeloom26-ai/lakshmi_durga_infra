@@ -329,8 +329,8 @@ export function ProjectDetail({ slug }: { slug: string }) {
                   </Link>
                 </Button>
                 <Button variant="outline" asChild className="mt-4">
-                  <Link to="/design-studio">
-                    Explore in 3D <Box />
+                  <Link to="/products">
+                    Browse products <Box />
                   </Link>
                 </Button>
               </aside>
