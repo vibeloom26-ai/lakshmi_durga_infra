@@ -11,7 +11,9 @@ class IdTimestampMixin:
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class User(IdTimestampMixin, Base):
-    __tablename__ = "users"; email: Mapped[str] = mapped_column(String(255), unique=True, index=True); role: Mapped[str] = mapped_column(String(32)); display_name: Mapped[str] = mapped_column(String(120)); is_active: Mapped[bool] = mapped_column(default=True)
+    __tablename__ = "users"; email: Mapped[str] = mapped_column(String(255), unique=True, index=True); password_hash: Mapped[str] = mapped_column(String(255)); role: Mapped[str] = mapped_column(String(32)); display_name: Mapped[str] = mapped_column(String(120)); is_active: Mapped[bool] = mapped_column(default=True)
+class AdminSession(IdTimestampMixin, Base):
+    __tablename__ = "admin_sessions"; user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); token_hash: Mapped[str] = mapped_column(String(64), unique=True); expires_at: Mapped[datetime] = mapped_column(DateTime); revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 class ServiceCategory(IdTimestampMixin, Base):
     __tablename__ = "service_categories"; name: Mapped[str] = mapped_column(String(120), unique=True); slug: Mapped[str] = mapped_column(String(140), unique=True)
 class Service(IdTimestampMixin, Base):

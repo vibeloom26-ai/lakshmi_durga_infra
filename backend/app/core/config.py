@@ -5,10 +5,24 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     app_name: str = "Lakshmi Durga Interiors API"
     environment: str = "development"
-    database_url: str | None = None
+    db_host: str = "localhost"
+    db_port: int = 3306
+    db_name: str
+    db_user: str
+    db_password: str
+    jwt_secret: str
+    jwt_issuer: str = "lakshmi-durga-interiors"
     cloudinary_cloud_name: str | None = None
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: str | None = None
+
+    @property
+    def database_url(self) -> str:
+        from urllib.parse import quote_plus
+        return (
+            f"mysql+pymysql://{quote_plus(self.db_user)}:{quote_plus(self.db_password)}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}?charset=utf8mb4"
+        )
 
 @lru_cache
 def get_settings() -> Settings:
