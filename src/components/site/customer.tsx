@@ -50,9 +50,9 @@ export function CustomerPage() {
               completed designs.
             </p>
             <Button asChild variant="outline" className="my-5">
-              <Link to="/design-studio">
+              <Link to="/products">
                 <Box />
-                Open interactive concept studio
+                Browse products
               </Link>
             </Button>
             <h2>Design details</h2>

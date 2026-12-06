@@ -31,18 +31,21 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               ["/about", "About Us"],
               ["/services", "Services"],
               ["/projects", "Our Work"],
-              ["/design-studio", "3D Studio"],
+              ["/products", "Products"],
               ["/contact", "Contact"],
             ] as const
           ).map(([to, label]) => (
             <Link
               key={to}
               to={to}
-              className={pathname === to ? "active" : ""}
+              className={
+                pathname === to || (to === "/products" && pathname.startsWith("/products/"))
+                  ? "active"
+                  : ""
+              }
               onClick={() => setOpen(false)}
             >
               {label}
-              {to === "/design-studio" && <span className="ml-1 text-bronze">↗</span>}
             </Link>
           ))}
         </nav>
@@ -82,7 +85,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div>
             <h4>Your journey</h4>
             <Link to="/process">Design process</Link>
-            <Link to="/design-studio">3D design studio</Link>
+            <Link to="/products">Products</Link>
             <Link to="/book-consultation">Consultation</Link>
             <Link to="/my-projects">My projects</Link>
             <Link to="/testimonials">Customer feedback</Link>
