@@ -13,7 +13,10 @@ export function PwaInstallPrompt() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      // Always fetch /sw.js fresh, so a browser holding an older copy updates on its next visit.
+      void navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .catch(() => undefined);
     }
 
     const standalone =
