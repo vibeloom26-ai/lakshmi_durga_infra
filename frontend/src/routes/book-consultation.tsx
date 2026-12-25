@@ -6,6 +6,7 @@ export const Route = createFileRoute("/book-consultation")({
     pageHead(
       "Request a Consultation",
       "Share your requirements and request a design consultation.",
+      { path: "/book-consultation" },
     ),
   component: Page,
 });

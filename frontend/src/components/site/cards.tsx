@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { projects, services } from "@/lib/platform/data";
+import { services } from "@/lib/platform/data";
+import { MaskImage, Reveal } from "@/components/motion";
 export function ServiceCard({ service }: { service: (typeof services)[number] }) {
   return (
-    <article className="image-card">
+    <Reveal as="article" className="image-card" y={40} blur>
       <Link to="/services/$slug" params={{ slug: service.slug }}>
         <div className="image-wrap">
-          <img src={service.image} alt={service.name} loading="lazy" />
+          <MaskImage src={service.image} alt={service.name} loading="lazy" decoding="async" />
         </div>
         <div className="card-meta mt-4">
           <span>{service.category.toUpperCase()}</span>
@@ -15,22 +16,6 @@ export function ServiceCard({ service }: { service: (typeof services)[number] })
         <h3>{service.name}</h3>
         <p>{service.description}</p>
       </Link>
-    </article>
-  );
-}
-export function ProjectCard({ project }: { project: (typeof projects)[number] }) {
-  return (
-    <article className="image-card">
-      <Link to="/projects/$slug" params={{ slug: project.slug }}>
-        <div className="image-wrap">
-          <img src={project.image} alt={project.name} loading="lazy" />
-        </div>
-        <div className="card-meta mt-4">
-          <span>{project.category.toUpperCase()} · DESIGN CONCEPT</span>
-          <ArrowUpRight size={16} />
-        </div>
-        <h3>{project.name}</h3>
-      </Link>
-    </article>
+    </Reveal>
   );
 }

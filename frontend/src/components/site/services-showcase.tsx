@@ -1,12 +1,26 @@
 ﻿import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { motion } from "motion/react";
+import {
+  DimensionLine,
+  EASE,
+  ExplodedView,
+  MaskImage,
+  RollingText,
+  SplitText,
+  isGliding,
+  scrollToY,
+  useMediaQuery,
+  usePrefersReducedMotion,
+} from "@/components/motion";
 import {
   defaultFeaturedService,
   type ServiceImage,
   type ShowcaseService,
 } from "@/lib/platform/service-showcase";
 import { useLiveServices } from "@/lib/platform/live-services";
+import { explodedViews } from "@/lib/platform/exploded-views";
 import { ContactCTA, PageHeader, PublicLayout } from "./layout";
 
 export function ServicePhoto({ photo }: { photo?: ServiceImage }) {
@@ -14,7 +28,7 @@ export function ServicePhoto({ photo }: { photo?: ServiceImage }) {
   if (!photo || failed === photo.path)
     return <div className="service-image-placeholder">Photo pending approval</div>;
   return (
-    <img
+    <MaskImage
       src={photo.path}
       onError={() => setFailed(photo.path)}
       alt={photo.alt}
@@ -25,18 +39,28 @@ export function ServicePhoto({ photo }: { photo?: ServiceImage }) {
   );
 }
 
+// Scroll distance per slide; phones get a shorter pinned section.
 const serviceScrollStep = 245;
+const compactScrollStep = 170;
 const mobileGalleryQuery = "(max-width: 768px)";
+// One gesture moves one slide. Input is briefly locked while a slide changes; after
+// that a fresh swipe or wheel notch is accepted straight away, while the fading
+// momentum of the previous trackpad swipe is ignored.
+const slideLock = 600;
+const gestureGap = 160;
+const minimumWheel = 30;
+const minimumSwipe = 40;
+const slideSeconds = 0.7;
 
 export function ServicesShowcase({ standalone = false }: { standalone?: boolean }) {
   const Title = standalone ? "h1" : "h2";
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const stickyInset = useRef(0);
-  const composition = useRef<HTMLDivElement>(null);
-  const previousFrames = useRef(new Map<string, DOMRect>());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const reduced = usePrefersReducedMotion();
+  const step = useMediaQuery(mobileGalleryQuery) ? compactScrollStep : serviceScrollStep;
   const { services, featured: configured, waiting, unavailable } = useLiveServices();
   const published = services.filter((service) => service.published);
   const featured =
@@ -48,8 +72,24 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
   const last = Math.max(0, catalogue.length - 1);
   const index = Math.min(activeIndex, last);
   const active = catalogue[index];
-  const offsets = [-1, 1, 2];
-  const positions = ["left", "upper-right", "lower-right"];
+  // Keep the outgoing photo underneath so one image dissolves into the next.
+  const [shown, setShown] = useState<{
+    current?: ShowcaseService;
+    outgoing?: ShowcaseService;
+    direction: number;
+  }>({ direction: 1 });
+  if (active && active.slug !== shown.current?.slug) {
+    const from = catalogue.findIndex((service) => service.slug === shown.current?.slug);
+    setShown({
+      current: active,
+      ...(shown.current ? { outgoing: shown.current } : {}),
+      direction: from < 0 || index >= from ? 1 : -1,
+    });
+  }
+  const direction = shown.direction;
+  const indexNow = useRef(index);
+  indexNow.current = index;
+  const lockedUntil = useRef(0);
 
   // The page scroll changes the selection, while each image frame stays in place.
   useEffect(() => {
@@ -63,7 +103,7 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
       frame = 0;
       if (motion.matches) return;
       const progress = Math.round(
-        (stickyInset.current - root!.getBoundingClientRect().top) / serviceScrollStep,
+        (stickyInset.current - root!.getBoundingClientRect().top) / step,
       );
       setActiveIndex(Math.max(0, Math.min(last, progress)));
     }
@@ -91,73 +131,157 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
       motion.removeEventListener("change", measure);
       observer.disconnect();
     };
-  }, [last]);
+  }, [last, step]);
 
-  // Reuse the outgoing image's geometry as it changes slots. Each frame clips
-  // its own motion so the composition and active image never slide away.
-  useLayoutEffect(() => {
-    const elements = composition.current?.querySelectorAll<HTMLElement>("[data-gallery-image]");
-    if (!elements) return;
-    const nextFrames = new Map<string, DOMRect>();
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const mobile = matchMedia(mobileGalleryQuery).matches;
-    const stage = composition.current?.getBoundingClientRect();
-    elements.forEach((element) => {
-      const key = element.dataset["galleryImage"];
-      if (!key) return;
-      if (mobile) element.getAnimations().forEach((animation) => animation.cancel());
-      const rect = element.getBoundingClientRect();
-      const next =
-        mobile && stage
-          ? new DOMRect(rect.left - stage.left, rect.top - stage.top, rect.width, rect.height)
-          : rect;
-      const previous = previousFrames.current.get(key);
-      nextFrames.set(key, next);
-      const image = element.querySelector("img");
-      if (reducedMotion || !image || !previousFrames.current.size) return;
-      if (mobile && previous) {
-        const x = previous.left + previous.width / 2 - next.left - next.width / 2;
-        const y = previous.top + previous.height / 2 - next.top - next.height / 2;
-        const scale = Math.min(previous.width / next.width, previous.height / next.height);
-        element.animate(
-          [
-            {
-              opacity: 0.72,
-              transform: `translate(${x}px, ${y}px) scale(${scale})`,
-            },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: 560, easing: "cubic-bezier(.22,.75,.25,1)" },
-        );
+  // Have the neighbouring photos ready before scrolling reaches them.
+  const upcoming = [catalogue[index + 1], catalogue[index + 2], catalogue[index - 1]]
+    .flatMap((item) => item?.cover?.path ?? [])
+    .join("\n");
+  useEffect(() => {
+    if (!section.current || !upcoming) return;
+    const paths = upcoming.split("\n");
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        for (const path of paths) new Image().src = path;
+        observer.disconnect();
+      },
+      { rootMargin: "600px" },
+    );
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, [upcoming]);
+
+  // Wheel, trackpad and vertical swipes while the gallery is pinned move one slide each.
+  useEffect(() => {
+    const root = section.current;
+    if (!root || last === 0) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    let lastWheel = -Infinity;
+    let total = 0;
+    let used = false;
+    // The last two wheel speeds: momentum only ever fades, so a jump means a new swipe.
+    let recent = [0, 0];
+    let lastHeading = 0;
+    let previousTop = root.getBoundingClientRect().top;
+    let touch: { x: number; y: number; claimed: boolean } | null = null;
+    const travel = last * step;
+    const inside = (top: number) =>
+      top <= stickyInset.current + 1 && top >= stickyInset.current - travel - 1;
+    const slideTop = (slide: number) =>
+      window.scrollY + root.getBoundingClientRect().top - stickyInset.current + slide * step;
+    // Leaving is free at either end: the page simply carries on scrolling.
+    const leaving = (heading: number) =>
+      (heading < 0 && indexNow.current === 0) || (heading > 0 && indexNow.current === last);
+    function go(heading: number) {
+      const next = indexNow.current + heading;
+      if (next < 0 || next > last || performance.now() < lockedUntil.current) return;
+      lockedUntil.current = performance.now() + slideLock;
+      setActiveIndex(next);
+      scrollToY(slideTop(next));
+    }
+    function onWheel(event: WheelEvent) {
+      if (reduce.matches || event.ctrlKey || isGliding()) return;
+      const heading = Math.sign(event.deltaY);
+      if (!heading || !inside(root!.getBoundingClientRect().top) || leaving(heading)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const delta =
+        event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
+      const speed = Math.abs(delta);
+      const gap = event.timeStamp - lastWheel;
+      const unlocked = performance.now() >= lockedUntil.current;
+      // A mouse notch: a large, separate step (trackpads send small deltas every frame).
+      const notch = speed >= 50 && gap >= 28;
+      const rising = speed >= 10 && speed > Math.max(...recent) * 1.5;
+      const fresh =
+        gap > gestureGap || heading !== lastHeading || (unlocked && (notch || rising));
+      if (fresh) {
+        total = 0;
+        used = false;
+      }
+      lastWheel = event.timeStamp;
+      lastHeading = heading;
+      recent = [recent[1]!, speed];
+      if (used) return;
+      total += delta;
+      if (Math.abs(total) < minimumWheel || performance.now() < lockedUntil.current) return;
+      used = true;
+      go(heading);
+    }
+    // Free scrolling (a fling, the scrollbar) that runs into the gallery stops at its first
+    // or last slide instead of sailing through several.
+    function onScroll() {
+      const top = root!.getBoundingClientRect().top;
+      if (!reduce.matches && !isGliding() && inside(top) && !inside(previousTop)) {
+        const fromAbove = previousTop > stickyInset.current;
+        const slide = fromAbove ? 0 : last;
+        setActiveIndex(slide);
+        scrollToY(slideTop(slide));
+        lockedUntil.current = performance.now() + slideLock;
+        lastWheel = performance.now();
+        used = true;
+        previousTop = stickyInset.current - slide * step;
         return;
       }
-      const x = previous ? Math.max(-16, Math.min(16, (previous.left - next.left) * 0.12)) : 0;
-      const y = previous ? Math.max(-10, Math.min(10, (previous.top - next.top) * 0.12)) : 0;
-      const scale = previous ? Math.max(1, Math.min(1.08, previous.width / next.width)) : 1.035;
-      image.animate(
-        [
-          { opacity: 0.3, transform: "translate(" + x + "px," + y + "px) scale(" + scale + ")" },
-          { opacity: 1, transform: "none" },
-        ],
-        { duration: 440, easing: "cubic-bezier(.22,.75,.25,1)" },
-      );
-    });
-    previousFrames.current = nextFrames;
-  }, [active?.slug, catalogue.length]);
+      previousTop = top;
+    }
+    function onTouchStart(event: TouchEvent) {
+      const point = event.touches[0];
+      touch =
+        event.touches.length === 1 && point && inside(root!.getBoundingClientRect().top)
+          ? { x: point.clientX, y: point.clientY, claimed: false }
+          : null;
+    }
+    function onTouchMove(event: TouchEvent) {
+      const point = event.touches[0];
+      if (!touch || !point || reduce.matches) return;
+      const dy = touch.y - point.clientY;
+      const dx = touch.x - point.clientX;
+      if (!touch.claimed) {
+        if (Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(dx)) return;
+        if (leaving(Math.sign(dy))) {
+          touch = null;
+          return;
+        }
+        touch.claimed = true;
+      }
+      if (event.cancelable) event.preventDefault();
+    }
+    function onTouchEnd(event: TouchEvent) {
+      const point = event.changedTouches[0];
+      const start = touch;
+      touch = null;
+      if (!start?.claimed || !point) return;
+      const dy = start.y - point.clientY;
+      if (Math.abs(dy) >= minimumSwipe) go(Math.sign(dy));
+    }
+    window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchcancel", onTouchEnd);
+    return () => {
+      window.removeEventListener("wheel", onWheel, { capture: true });
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [last, step]);
 
   function select(next: number) {
     if (next < 0 || next > last || next === index) return;
+    if (performance.now() < lockedUntil.current) return;
+    lockedUntil.current = performance.now() + slideLock;
     setActiveIndex(next);
     const root = section.current;
     if (root && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.scrollTo({
-        top:
-          window.scrollY +
-          root.getBoundingClientRect().top -
-          stickyInset.current +
-          next * serviceScrollStep,
-        behavior: "instant",
-      });
+      scrollToY(
+        window.scrollY + root.getBoundingClientRect().top - stickyInset.current + next * step,
+      );
     }
   }
 
@@ -167,13 +291,16 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
         ref={section}
         className="services-showcase"
         aria-labelledby="services-showcase-title"
-        style={{ "--service-travel": last * serviceScrollStep + "px" } as CSSProperties}
+        style={{ "--service-travel": last * step + "px" } as CSSProperties}
       >
         <div ref={stage} className="services-showcase-inner">
           <div className="services-showcase-heading">
             <div>
               <p className="eyebrow">Our services</p>
-              <Title id="services-showcase-title">Solutions for every space.</Title>
+              <div className="heading-with-dimension">
+                <Title id="services-showcase-title">Solutions for every space.</Title>
+                {catalogue.length > 0 && <DimensionLine label={`${catalogue.length} solutions`} />}
+              </div>
             </div>
             <a href="#after-services">
               Skip gallery <ArrowRight size={15} aria-hidden="true" />
@@ -184,14 +311,12 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
           ) : active ? (
             <>
               <div
-                ref={composition}
                 className="services-composition"
                 role="region"
                 aria-label="Service gallery"
               >
                 <div
                   className="service-central-media"
-                  data-gallery-image={active.slug}
                   onTouchStart={(event) => {
                     if (!matchMedia(mobileGalleryQuery).matches) return;
                     const touch = event.touches[0];
@@ -213,46 +338,55 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
                     }
                   }}
                 >
-                  <ServicePhoto
-                    key={active.slug}
-                    {...(active.cover ? { photo: active.cover } : {})}
-                  />
-                </div>
-                {offsets.map((offset, slot) => {
-                  if (catalogue.length <= slot + 1) return null;
-                  // Preview on both sides at the ends while keeping next/previous bounded.
-                  const previewIndex = (index + offset + catalogue.length) % catalogue.length;
-                  const item = catalogue[previewIndex];
-                  if (!item) return null;
-                  return (
-                    <button
-                      type="button"
-                      className={"service-preview " + positions[slot]}
-                      key={positions[slot]}
-                      data-gallery-image={item.slug}
-                      aria-label={"Preview " + item.name}
-                      onClick={() => select(previewIndex)}
+                  {/* The outgoing photo drifts back while the next one wipes across it. */}
+                  {shown.outgoing && shown.outgoing.slug !== active.slug && (
+                    <motion.div
+                      className="service-photo-layer"
+                      data-service-photo={shown.outgoing.slug}
+                      key={shown.outgoing.slug}
+                      aria-hidden="true"
+                      animate={
+                        reduced ? { opacity: 0 } : { x: `${-7 * direction}%`, scale: 0.9 }
+                      }
+                      transition={{ duration: slideSeconds, ease: EASE }}
                     >
                       <ServicePhoto
-                        key={item.slug}
-                        {...(item.cover ? { photo: item.cover } : {})}
+                        {...(shown.outgoing.cover ? { photo: shown.outgoing.cover } : {})}
                       />
-                    </button>
-                  );
-                })}
+                    </motion.div>
+                  )}
+                  <motion.div
+                    className="service-photo-layer"
+                    data-service-photo={active.slug}
+                    key={active.slug}
+                    initial={
+                      !shown.outgoing
+                        ? false
+                        : reduced
+                          ? { opacity: 0 }
+                          : {
+                              clipPath:
+                                direction > 0 ? "inset(0% 0% 0% 100%)" : "inset(0% 100% 0% 0%)",
+                            }
+                    }
+                    animate={{ opacity: 1, x: "0%", scale: 1, clipPath: "inset(0% 0% 0% 0%)" }}
+                    transition={{ duration: reduced ? 0.4 : slideSeconds, ease: EASE }}
+                  >
+                    <ServicePhoto {...(active.cover ? { photo: active.cover } : {})} />
+                  </motion.div>
+                </div>
               </div>
               <div className="service-active-meta">
                 <div className="service-active-copy" key={active.slug}>
-                  <p className="service-caption-category">{active.category}</p>
-                  <h3>{active.name}</h3>
-                  <p>{active.description}</p>
-                  <Link
-                    className="service-view-link"
-                    to="/services/$slug"
-                    params={{ slug: active.slug }}
-                  >
-                    Explore Service <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
+                  <p className="service-caption-category">
+                    <SplitText text={active.category} stagger={0.04} />
+                  </p>
+                  <h3>
+                    <SplitText text={active.name} delay={0.08} stagger={0.06} />
+                  </h3>
+                  <p>
+                    <SplitText text={active.description} delay={0.18} stagger={0.012} />
+                  </p>
                 </div>
                 <div className="service-gallery-controls">
                   <button
@@ -264,14 +398,22 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
                     <ArrowLeft size={18} />
                   </button>
                   <span className="service-gallery-count" aria-live="polite">
-                    {index + 1} / {catalogue.length}
+                    <RollingText value={index + 1} direction={direction} /> / {catalogue.length}
                   </span>
-                  <progress
-                    className="service-gallery-progress"
+                  <span
+                    className="service-gallery-bar"
+                    role="progressbar"
                     aria-label="Services gallery progress"
-                    value={index + 1}
-                    max={catalogue.length}
-                  />
+                    aria-valuemin={1}
+                    aria-valuemax={catalogue.length}
+                    aria-valuenow={index + 1}
+                  >
+                    <motion.span
+                      initial={false}
+                      animate={{ scaleX: (index + 1) / catalogue.length }}
+                      transition={{ duration: 0.8, ease: EASE }}
+                    />
+                  </span>
                   <button
                     type="button"
                     aria-label="Next service"
@@ -296,6 +438,7 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
 export function ShowcaseServiceDetail({ slug }: { slug: string }) {
   const { services, waiting, unavailable } = useLiveServices();
   const service = services.find((item) => item.slug === slug && item.published);
+  const exploded = explodedViews[slug];
   if (waiting || unavailable || !service) {
     return (
       <PublicLayout>
@@ -329,8 +472,9 @@ export function ShowcaseServiceDetail({ slug }: { slug: string }) {
               </ul>
               <Link
                 className="catalogue-button service-quote"
-                to="/contact"
-                search={{ service: service.name }}
+                to="/"
+                hash="contact"
+                hashScrollIntoView={false}
               >
                 Request a quote <ArrowRight size={16} />
               </Link>
@@ -350,6 +494,19 @@ export function ShowcaseServiceDetail({ slug }: { slug: string }) {
           </Link>
         </div>
       </section>
+      {exploded && (
+        <ExplodedView
+          layers={exploded.layers}
+          heading={
+            <>
+              <p className="eyebrow">How it is made</p>
+              <h2>{exploded.title}</h2>
+            </>
+          }
+        >
+          <p>{exploded.intro}</p>
+        </ExplodedView>
+      )}
       <ContactCTA />
     </PublicLayout>
   );

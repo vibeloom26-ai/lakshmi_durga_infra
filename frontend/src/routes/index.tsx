@@ -4,8 +4,9 @@ import { pageHead } from "@/lib/platform/metadata";
 export const Route = createFileRoute("/")({
   head: () =>
     pageHead(
-      "Transforming Spaces Into Experiences",
-      "Thoughtfully designed interiors, products and decoration in Vijayawada.",
+      "Glass, Aluminium, Ceilings & Interiors in Vijayawada",
+      "Lakshmi Durga Infrastructure delivers ACP cladding, glass and aluminium elevations, ceilings, partitions and interior works for commercial and residential spaces in Vijayawada.",
+      { path: "/" },
     ),
   component: Page,
 });

@@ -6,6 +6,7 @@
   {"name":"Corridor","time":23,"folder":"shot-4"},
   {"name":"Workspace","time":30,"folder":"shot-5"},
   {"name":"Conference","time":39,"folder":"shot-6"},
-  {"name":"Executive cabin","time":49,"folder":"shot-7"},
-  {"name":"Lounge","time":58,"folder":"shot-8"}
+  {"name":"Boardroom","time":49,"folder":"boardroom"},
+  {"name":"Executive cabin","time":59,"folder":"shot-7"},
+  {"name":"Lounge","time":68,"folder":"shot-8"}
 ]

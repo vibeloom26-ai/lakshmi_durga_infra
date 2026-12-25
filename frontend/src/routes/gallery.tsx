@@ -6,6 +6,7 @@ export const Route = createFileRoute("/gallery")({
     pageHead(
       "Interior Gallery",
       "Explore material and product imagery from our company catalogue.",
+      { path: "/gallery" },
     ),
   component: Page,
 });

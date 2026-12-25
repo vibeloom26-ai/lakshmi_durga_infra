@@ -1,14 +1,17 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+  DimensionLine,
+  EASE,
+  MaskImage,
+  Reveal,
+  SplitText,
+  TiltCard,
+} from "@/components/motion";
 import { productGroups, belongsTo, photoUrl, type Product } from "@/lib/platform/catalogue";
+import { productExamples, type ProductExample } from "@/lib/platform/product-examples";
 import { company } from "@/lib/platform/data";
 import { useLiveCatalogue } from "@/lib/platform/live-catalogue";
 import { PublicLayout } from "./layout";
@@ -23,7 +26,7 @@ function CatalogueContact() {
         <h2>Need help choosing the right solution?</h2>
         <p>Tell us about your project and the finishes you are considering.</p>
       </div>
-      <Link className="catalogue-button" to="/contact">
+      <Link className="catalogue-button" to="/" hash="contact" hashScrollIntoView={false}>
         Contact us <ArrowRight size={16} />
       </Link>
     </section>
@@ -51,6 +54,8 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
   const Title = embedded ? "h2" : "h1";
   const ProductName = embedded ? "h3" : "h2";
   const [selected, select] = useState<Product[0]>();
+  // Counts tab changes, so the visible cards re-deal only when a tab is chosen.
+  const [shuffle, setShuffle] = useState(0);
   const active = Math.max(
     0,
     products.findIndex((product) => product[0] === selected),
@@ -110,22 +115,39 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
     <div className="product-catalogue">
       <section id="products" aria-labelledby="catalogue-title">
         <div className="catalogue-intro">
-          <Title id="catalogue-title">Materials that shape spaces.</Title>
-          <p>Explore architectural materials, interior systems, and exterior finishes.</p>
+          <Title id="catalogue-title">
+            <SplitText text="Materials that shape spaces." />
+          </Title>
+          <DimensionLine label={`${products.length} products`} />
+          <Reveal as="p" y={16} delay={0.3}>
+            Explore architectural materials, interior systems, and exterior finishes.
+          </Reveal>
         </div>
         <nav className="catalogue-categories" aria-label="Product categories">
           {productGroups.map(([label, categories], index) => {
             const first = products.findIndex((product) => belongsTo(product, categories));
             if (first < 0) return null;
+            const pressed = belongsTo(current, categories);
             return (
               <button
                 key={label}
                 type="button"
-                aria-pressed={belongsTo(current, categories)}
-                onClick={() => setActive(first)}
+                aria-pressed={pressed}
+                onClick={() => {
+                  if (!pressed) setShuffle((n) => n + 1);
+                  setActive(first);
+                }}
                 aria-label={label}
                 title={label}
               >
+                {pressed && (
+                  <motion.span
+                    layoutId="catalogue-tab-pill"
+                    className="catalogue-category-pill"
+                    transition={{ duration: 0.7, ease: EASE }}
+                    aria-hidden="true"
+                  />
+                )}
                 <span
                   className="catalogue-category-icon"
                   style={
@@ -202,8 +224,9 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
               const style = {
                 "--offset": offset,
                 "--angle": -offset * 13 + "deg",
-                "--scale": distance === 0 ? 1.3 : 1,
-                opacity: distance > 2 ? 0 : distance === 0 ? 1 : distance === 1 ? 0.73 : 0.45,
+                // Side cards sit at 0.88 of the centre card, at half opacity.
+                "--scale": distance === 0 ? 1.3 : distance === 1 ? 1.3 * 0.88 : 1,
+                opacity: distance > 2 ? 0 : distance === 0 ? 1 : distance === 1 ? 0.5 : 0.28,
                 zIndex: 5 - Math.min(distance, 5),
               } as CSSProperties;
               return (
@@ -211,7 +234,7 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
                   to="/products/$slug"
                   params={{ slug: product[0] }}
                   key={product[0]}
-                  className={"catalogue-card" + (distance > 1 ? " far" : "")}
+                  className={"catalogue-card glass-edge" + (distance > 1 ? " far" : "")}
                   style={style}
                   aria-current={index === active ? "true" : undefined}
                   aria-label={(index === active ? "View " : "Center ") + product[1]}
@@ -230,7 +253,30 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
                     setActive(index);
                   }}
                 >
-                  <img src={photoUrl(product)} alt="" draggable={false} />
+                  <TiltCard className="catalogue-card-tilt" disabled={distance !== 0}>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={distance > 2 ? "still" : shuffle}
+                        className="catalogue-card-art"
+                        initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                        animate={{
+                          opacity: 1,
+                          scale: 1,
+                          y: 0,
+                          transition: { duration: 0.8, ease: EASE, delay: 0.06 * distance },
+                        }}
+                        exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.3, ease: EASE } }}
+                      >
+                        <MaskImage
+                          src={photoUrl(product)}
+                          alt={`${product[1]} sample finish`}
+                          loading="lazy"
+                          decoding="async"
+                          draggable={false}
+                        />
+                      </motion.span>
+                    </AnimatePresence>
+                  </TiltCard>
                 </Link>
               );
             })}
@@ -273,81 +319,32 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
   );
 }
 
+/** Home page order: the services carousel, how we work, the catalogue, then whatever follows. */
 export function ProductsAndServices({
   embedded = false,
+  afterShowcase,
   afterServices,
 }: {
   embedded?: boolean;
+  /** Placed straight after the services carousel. */
+  afterShowcase?: ReactNode;
   afterServices?: ReactNode;
 }) {
-  const flow = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const element = flow.current;
-    const services = element?.querySelector(".services-showcase");
-    if (!element || !services) return;
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const projects = element.querySelector(".client-exhibition");
-    let frame = 0;
-    let previous = -1;
-    let previousExit = -1;
-
-    const progressAt = (section: Element) => {
-      const boundary = section.getBoundingClientRect().top + window.scrollY;
-      const start = Math.max(0, boundary - innerHeight * 0.96);
-      const end = Math.max(start + 1, boundary - innerHeight * 0.32);
-      const raw = Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
-      return Math.round(raw * raw * (3 - 2 * raw) * 1000) / 10;
-    };
-    const update = () => {
-      frame = 0;
-      if (motion.matches) return;
-      const exit = projects ? progressAt(projects) : 0;
-      const progress = exit > 0 ? 100 - exit : progressAt(services);
-      if (progress === previous && exit === previousExit) return;
-      previous = progress;
-      previousExit = exit;
-      element.style.setProperty("--flow-progress", progress + "%");
-      element.style.setProperty("--flow-project-light", Math.max(0, (exit - 55) / 45) * 100 + "%");
-      element.dataset["flowTone"] = progress >= 51 ? "dark" : "light";
-    };
-    const schedule = () => {
-      if (!frame && !motion.matches) frame = requestAnimationFrame(update);
-    };
-    const sync = () => {
-      previous = -1;
-      previousExit = -1;
-      if (frame) cancelAnimationFrame(frame);
-      update();
-    };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(element);
-    sync();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    motion.addEventListener("change", sync);
-    return () => {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      motion.removeEventListener("change", sync);
-    };
-  }, []);
-
   return (
-    <div className="catalogue-services-flow" ref={flow}>
-      <ProductsGallery embedded={embedded} />
+    <div className="catalogue-services-flow">
       <ServicesShowcase />
+      {afterShowcase}
+      <ProductsGallery embedded={embedded} />
       {afterServices}
     </div>
   );
 }
 
+/** The Products page shows the product and material catalogue only. */
 export function ProductsPage() {
   return (
     <PublicLayout>
-      <ProductsAndServices />
+      <ProductsGallery />
       <div className="product-catalogue">
         <CatalogueContact />
       </div>
@@ -389,6 +386,7 @@ export function ProductPage({ product: initial }: { product: Product }) {
       ]
     : related;
   const whatsapp = productEnquiry(name);
+  const examples = productExamples[slug] ?? [];
   return (
     <PublicLayout>
       <div className="product-catalogue">
@@ -397,7 +395,12 @@ export function ProductPage({ product: initial }: { product: Product }) {
             <Link to="/">Home</Link> / <Link to="/products">Products</Link> / {category}
           </nav>
           <div className="catalogue-detail-grid">
-            <img className="catalogue-detail-image" src={photoUrl(product)} alt={name} />
+            <MaskImage
+              frameClassName="catalogue-detail-frame"
+              className="catalogue-detail-image"
+              src={photoUrl(product)}
+              alt={name}
+            />
             <div>
               <p className="catalogue-tag">{category}</p>
               <h1>{name}</h1>
@@ -413,16 +416,19 @@ export function ProductPage({ product: initial }: { product: Product }) {
                 <a className="catalogue-button" href={whatsapp} target="_blank" rel="noopener">
                   Enquire about this product <ArrowRight size={16} />
                 </a>
-                <Link to="/contact">Contact the studio</Link>
+                <Link to="/" hash="contact" hashScrollIntoView={false}>
+                  Contact the studio
+                </Link>
               </div>
             </div>
           </div>
+          {examples.length > 0 && <ProductShowcase photos={examples} />}
           <section aria-labelledby="related-heading">
             <h2 id="related-heading">Related products</h2>
             <div className="catalogue-related">
               {ordered.slice(0, 4).map((item) => (
-                <Link key={item[0]} to="/products/$slug" params={{ slug: item[0] }}>
-                  <img src={photoUrl(item)} alt="" loading="lazy" />
+                <Link key={item[0]} className="glass-edge" to="/products/$slug" params={{ slug: item[0] }}>
+                  <img src={photoUrl(item)} alt={`${item[1]} sample finish`} loading="lazy" />
                   <span>{item[1]}</span>
                 </Link>
               ))}
@@ -432,5 +438,105 @@ export function ProductPage({ product: initial }: { product: Product }) {
         <CatalogueContact />
       </div>
     </PublicLayout>
+  );
+}
+
+// Photo showcase on a product page: one large photo with smaller ones beside it,
+// each opening full-screen. No captions or credits are shown (see product-examples.ts).
+function ProductShowcase({ photos }: { photos: readonly ProductExample[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const count = photos.length;
+  const step = (by: number) => setOpen((i) => (i === null ? i : (i + by + count) % count));
+  useEffect(() => {
+    if (open === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+    };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open === null]);
+  const current = open === null ? null : photos[open];
+  return (
+    <>
+      <div className="catalogue-examples-grid" data-count={count}>
+        {photos.map((photo, i) => (
+          <button
+            key={photo.src}
+            type="button"
+            className="catalogue-example"
+            onClick={() => setOpen(i)}
+            aria-label={`View larger: ${photo.alt}`}
+          >
+            <img
+              src={photo.src}
+              alt={photo.alt}
+              width={photo.width}
+              height={photo.height}
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+        ))}
+      </div>
+      {current && (
+        <div
+          className="lightbox catalogue-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={current.alt}
+          onClick={() => setOpen(null)}
+        >
+          <button
+            type="button"
+            className="catalogue-lightbox-button catalogue-lightbox-close"
+            onClick={() => setOpen(null)}
+            aria-label="Close"
+            autoFocus
+          >
+            <X size={22} />
+          </button>
+          <img
+            src={current.src}
+            alt={current.alt}
+            width={current.width}
+            height={current.height}
+            onClick={(e) => e.stopPropagation()}
+          />
+          {count > 1 && (
+            <>
+              <button
+                type="button"
+                className="catalogue-lightbox-button catalogue-lightbox-prev"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  step(-1);
+                }}
+                aria-label="Previous photo"
+              >
+                <ChevronLeft size={26} />
+              </button>
+              <button
+                type="button"
+                className="catalogue-lightbox-button catalogue-lightbox-next"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  step(1);
+                }}
+                aria-label="Next photo"
+              >
+                <ChevronRight size={26} />
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </>
   );
 }

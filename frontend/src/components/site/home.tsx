@@ -1,6 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { CinematicHero, commercialWalk, entranceRepair, entranceReview, fixture, showroomTour } from "./cinematic-hero";
+import {
+  CinematicHero,
+  commercialWalk,
+  entranceRepair,
+  entranceReview,
+  fixture,
+  showroomTour,
+} from "./cinematic-hero";
 import { useEffect, useState } from "react";
+import { scrollToSection } from "@/components/motion";
 import { ArrowRight, ArrowUpRight, ArrowDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClientsShowcase, ClientTrustMarquee } from "@/components/ui/clients-showcase";
@@ -8,12 +16,22 @@ import { images } from "@/lib/platform/data";
 import { PublicLayout } from "./layout";
 import { ProductsAndServices } from "./products";
 import { CompanySections } from "./company-sections";
-import { ParallaxReveal } from "@/components/ui/parallax-reveal";
+import { WorkProcess } from "./work-process";
+import { OfficeLocation } from "./office-location";
+const commercialWalkthrough = entranceRepair([], "inspection");
+
 export function HomePage() {
-  const preview = entranceRepair([], "inspection");
+  const preview = commercialWalkthrough;
   const [slide, setSlide] = useState(0);
+  // Arriving at /#about or /#contact (old page links redirect here), leave room for the navbar.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    const timer = setTimeout(() => scrollToSection(id, true), 60);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <PublicLayout>
+    <PublicLayout overlayHero={Boolean(preview)}>
       {preview ? (
         false ? (
           <div id="entrance-test">
@@ -74,17 +92,20 @@ export function HomePage() {
           </div>
         </section>
       )}
+      <CompanySections parts={["proprietor"]} />
       <ProductsAndServices
         embedded
+        afterShowcase={<WorkProcess />}
         afterServices={
           <div className="client-exhibition">
-            <ClientsShowcase />
+            <ClientsShowcase limit={4} />
             <ClientTrustMarquee />
           </div>
         }
       />
-      <ParallaxReveal />
-      <CompanySections />
+      <CompanySections parts={["about"]} />
+      <CompanySections parts={["faq", "contact"]} />
+      <OfficeLocation />
     </PublicLayout>
   );
 }

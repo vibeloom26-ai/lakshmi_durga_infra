@@ -49,7 +49,7 @@ export function PwaInstallPrompt() {
   }
 
   return (
-    <aside className="pwa-install-banner" role="dialog" aria-label="Install Lakshmi Durga app">
+    <aside className="pwa-install-banner" aria-label="Install Lakshmi Durga app">
       <div>
         <strong>Install Lakshmi Durga App</strong>
         <span>Quick access and cached pages on your mobile device.</span>

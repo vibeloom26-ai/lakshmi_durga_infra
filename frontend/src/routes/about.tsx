@@ -1,11 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AboutPage } from "@/components/site/content";
-import { pageHead } from "@/lib/platform/metadata";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+// About is now a section of the landing page; old links land there.
 export const Route = createFileRoute("/about")({
-  head: () =>
-    pageHead("Our Studio", "Discover our interior products and personal design approach."),
-  component: Page,
+  beforeLoad: () => {
+    throw redirect({ to: "/", hash: "about" });
+  },
 });
-function Page() {
-  return <AboutPage />;
-}

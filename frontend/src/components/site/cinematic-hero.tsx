@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { AnimatePresence, motion } from "motion/react";
+import { EASE, RollingText } from "@/components/motion";
 import { photoUrl } from "@/lib/platform/catalogue";
 import { useLiveCatalogue } from "@/lib/platform/live-catalogue";
 import { useLiveServices } from "@/lib/platform/live-services";
 import { productEnquiry } from "./products";
 import commercialRoute from "@/lib/commercial-route.json";
 import reviewedClips from "@/lib/commercial-review.json";
+import videoSegments from "@/lib/commercial-segments.json";
+import sharpness from "@/lib/commercial-sharpness.json";
+import pace from "@/lib/commercial-pace.json";
+import { FrameSkipped, WalkthroughDecoder, type VideoSegment } from "@/lib/walkthrough-video";
 
 type Vertex = [number, number];
+
 type Point = [progress: number, vertices: Vertex[]];
 
 // Measurements from the half-size local test frames, stored in source space.
@@ -39,9 +46,14 @@ type Marker = {
   hidden: [number, number][];
 };
 type Sequence = {
+  segments?: VideoSegment[];
   count: number;
   url: (frame: number) => string;
   markers: Marker[];
+  // Set when the media is already cropped to a panned portrait window.
+  portraitWidth?: number;
+  // Route frames, and the one after which the media holds an in-between per frame.
+  route?: { last: number; fineFrom: number };
 };
 export type Walkthrough = {
   id: string;
@@ -51,6 +63,7 @@ export type Walkthrough = {
   chapters: [number, string][];
   desktop: Sequence;
   mobile?: Sequence;
+  portrait?: Sequence;
   posterOnly?: boolean;
   durationSeconds?: number;
   // Times in the client route for each chapter in the shorter review edit.
@@ -79,6 +92,8 @@ export function entranceRepair(available: string[], mode: "repair" | "journey" |
     times.push((frames.length - 1) / 24);
   }
   const duration = times.at(-1)!;
+  const route = { last: frames.length - 1, fineFrom: 288 };
+  const mediaCount = videoSegments.at(-1)!.start + videoSegments.at(-1)!.count;
   const complete = true;
   const markers = forecourtSurfaces(duration);
   if (clips.length > 1) {
@@ -114,6 +129,39 @@ export function entranceRepair(available: string[], mode: "repair" | "journey" |
       track,
     });
   }
+  if (mode === "inspection") {
+    const addSurface = (
+      id: string,
+      kind: Marker["kind"],
+      slug: string,
+      label: string,
+      offset: number,
+      keys: [number, Vertex[]][],
+    ) => {
+      markers.push({
+        id, kind, slug, label, experience: "showroom", hidden: [],
+        track: keys.map(([frame, corners]) => [
+          (offset + frame) / (frames.length - 1),
+          corners.map(([x, y]) => [x / 240, y / 135]),
+        ]),
+      });
+    };
+    // Vertices measured on the approved 240 × 135 frame contact sheet.
+    addSurface("corridor-rafters", "product", "rafters-ceilings", "Rafters & ceilings", 452, [
+      [0, [[62, 1], [163, 1], [126, 48], [98, 48]]],
+      [12, [[65, 1], [163, 1], [124, 47], [101, 47]]],
+      [24, [[65, 1], [168, 1], [123, 49], [103, 49]]],
+      [36, [[44, 1], [167, 1], [121, 50], [102, 50]]],
+    ]);
+    addSurface("workspace-desks", "service", "modular-workstations", "Modular Workstations", 548, [
+      [0, [[120, 87], [190, 84], [190, 105], [171, 105], [169, 128], [138, 116]]],
+      [12, [[92, 86], [168, 83], [168, 100], [151, 100], [148, 128], [113, 116]]],
+    ]);
+    addSurface("executive-green-wall", "product", "vertical-garden", "Vertical garden", 860, [
+      [36, [[2, 8], [28, 7], [30, 100], [2, 112]]],
+      [48, [[2, 8], [72, 16], [73, 101], [2, 111]]],
+    ]);
+  }
   return {
     id: "showroom",
     durationSeconds: duration,
@@ -123,7 +171,31 @@ export function entranceRepair(available: string[], mode: "repair" | "journey" |
     posterOnly: !complete,
     chapters: times.map((time, i) => [time / duration, commercialRoute[i]!.name]),
     routeTimes: secondsAtAnchor.slice(0, times.length),
-    desktop: { count: frames.length, url: frame => frames[frame]!, markers },
+    desktop: {
+      segments: videoSegments.map(s => ({ ...s, light: s.src.replace("desktop-", "light-") })),
+      count: mediaCount, route,
+      url: frame => frames[frame]!.replace(/shot-([5-8])\//, "desktop-$1/"),
+      markers,
+    },
+    mobile: {
+      count: mediaCount, route, url: frame => frames[frame]!, markers,
+      segments: videoSegments.map(s => ({
+        ...s,
+        // Mobile is a separate, lighter 720p rendition of the same upscaled frames
+        // (scripts/build-walkthrough.py).
+        src: s.src.replace("desktop-", "mobile-"),
+      })),
+    },
+    // Upright phones only show a slice of the wide frame, so they get that slice
+    // at twice the detail, panned like frameShowroom().
+    portrait: {
+      count: mediaCount, route, url: frame => frames[frame]!, markers,
+      portraitWidth: 1008 / 2560,
+      segments: videoSegments.map(s => ({
+        ...s,
+        src: s.src.replace("desktop-", "portrait-"),
+      })),
+    },
   };
 }
 
@@ -358,8 +430,9 @@ export const fixture: Walkthrough = {
 
 // Portrait centres in source coordinates, keyed to the approved storyboard.
 const portraitCentres = [
-  [0, .5], [8, .5], [12, .5], [16, .335], [23, .49], [30, .54],
-  [33, .5], [39, .52], [43, .5], [49, .51], [53, .5], [58, .54],
+  [0, .5], [8, .5], [12, .5], [14.3, .3], [16, .287], [23, .49], [30, .54],
+  [33, .5], [39, .52], [42, .42], [44, .34], [46.5, .62], [49, .52],
+  [53, .5], [59, .51], [63, .5], [68, .54],
 ] as const;
 
 function routeTime(tour: Walkthrough, progress: number) {
@@ -372,58 +445,47 @@ function routeTime(tour: Walkthrough, progress: number) {
   return before + (tour.routeTimes[end]! - before) * fraction;
 }
 
-function frameShowroom(canvas: HTMLCanvasElement, seconds: number) {
+// Fast camera moves are given more scrolling, so they play slower.
+function pacedProgress(scrolled: number) {
+  let low = 0, high = pace.at.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (pace.at[middle]! <= scrolled) low = middle;
+    else high = middle;
+  }
+  const from = pace.at[low]!, to = pace.at[high]!;
+  return (low + Math.min(1, Math.max(0, (scrolled - from) / (to - from)))) / (pace.at.length - 1);
+}
+
+// Fast camera moves carry motion blur. When scrolling stops on a soft frame, carry
+// on in the same direction to a clearly sharper one, at most half a second away.
+function sharpRest(frame: number, heading: number) {
+  let best = frame;
+  const score = (at: number) => sharpness[at]! / (1 + 0.03 * Math.abs(at - frame));
+  for (let step = 1; step <= 12; step++) {
+    const at = frame + heading * step;
+    if (at < 0 || at >= sharpness.length) break;
+    if (score(at) > score(best)) best = at;
+  }
+  return sharpness[best]! > sharpness[frame]! * 1.25 ? best : frame;
+}
+
+function portraitCentre(seconds: number) {
   const i = portraitCentres.findIndex(([time]) => time >= seconds);
   const [start, x] = portraitCentres[Math.max(0, i - 1)]!;
   const [end, y] = portraitCentres[i]!;
   const t = end === start ? 0 : (seconds - start) / (end - start);
-  const centre = x + (y - x) * t * t * (3 - 2 * t);
+  return x + (y - x) * t * t * (3 - 2 * t);
+}
+
+function frameShowroom(canvas: HTMLCanvasElement, seconds: number, cropped: boolean) {
+  const centre = portraitCentre(seconds);
   const { clientWidth, clientHeight } = canvas.parentElement!;
   const visible = clientWidth * canvas.height / (clientHeight * canvas.width);
-  const fraction = clientWidth >= clientHeight || visible >= 1
+  const fraction = cropped || clientWidth >= clientHeight || visible >= 1
     ? .5
     : Math.min(1, Math.max(0, (centre - visible / 2) / (1 - visible)));
   canvas.style.objectPosition = `${fraction * 100}% 50%`;
-}
-
-function locate(marker: Marker, progress: number, canvas: HTMLCanvasElement) {
-  if (marker.hidden.some(([a, b]) => progress >= a && progress <= b)) return;
-  const end = marker.track.findIndex(([time], i) => i > 0 && time >= progress);
-  const from = marker.track[end - 1];
-  const to = marker.track[end];
-  if (!from || !to || progress < from[0] || to[0] <= from[0]) return;
-  const t = (progress - from[0]) / (to[0] - from[0]);
-  const { width, height } = canvas;
-  const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
-  if (!width || !height || !w || !h || from[1].length !== to[1].length) return;
-  const scale =
-    getComputedStyle(canvas).objectFit === "contain"
-      ? Math.min(w / width, h / height)
-      : Math.max(w / width, h / height);
-  const anchor = parseFloat(canvas.style.objectPosition || "50%") / 100;
-  const points = from[1].map<Vertex>(([x, y], i) => {
-    const [u, v] = to[1][i]!;
-    return [
-      (w - width * scale) * anchor + (x + (u - x) * t) * width * scale,
-      h / 2 + (y + (v - y) * t - 0.5) * height * scale,
-    ];
-  });
-  const xs = points.map((p) => p[0]),
-    ys = points.map((p) => p[1]);
-  const left = Math.max(0, Math.min(...xs)),
-    top = Math.max(0, Math.min(...ys));
-  const rw = Math.min(w, Math.max(...xs)) - left,
-    rh = Math.min(h, Math.max(...ys)) - top;
-  // Small visible fragments stay available via Explore Materials only.
-  if (rw < 48 || rh < 48) return;
-  return {
-    left,
-    top,
-    width: rw,
-    height: rh,
-    clipPath:
-      "polygon(" + points.map(([x, y]) => x - left + "px " + (y - top) + "px").join(",") + ")",
-  };
 }
 
 export function CinematicHero({ tour }: { tour: Walkthrough }) {
@@ -445,17 +507,8 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
       ? products.find((p) => p[0] === marker.slug)?.[1]
       : published.find((s) => s.slug === marker.slug)?.name;
   }
-  const [explored, setExplored] = useState(false);
-  const press = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    scroll: number;
-    frame: number;
-    target: string;
-  } | null>(null);
+  const [space, setSpace] = useState<"commercial" | "residential">("commercial");
   function open(marker?: Marker) {
-    setExplored(true);
     setSelected(marker);
     const dialog = panel.current!;
     if (!dialog.open) dialog.showModal();
@@ -469,10 +522,12 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
     const context = canvas.getContext("2d", { alpha: false });
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const small = matchMedia("(max-width: 760px)");
+    const upright = matchMedia("(orientation: portrait)");
     let dispose = () => {};
     const stage = canvas.parentElement!;
     let layout: { width: number; height: number; distance: number; top: number } | undefined;
     let progress: number | undefined;
+    let cropped = false;
 
     function measure() {
       const rect = section.getBoundingClientRect();
@@ -497,7 +552,7 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
         }
         // Reproject even when paused inside the modal or the frame is already cached.
         if (tour.id === "showroom" && canvas.dataset["pose"])
-          frameShowroom(canvas, routeTime(tour, Number(canvas.dataset["pose"])));
+          frameShowroom(canvas, routeTime(tour, Number(canvas.dataset["pose"])), cropped);
         setView((current) => ({ ...current }));
       }
       return next;
@@ -512,10 +567,29 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
       }
       setFallback(Boolean(tour.posterOnly || reduced.matches || !context));
       if (tour.posterOnly || reduced.matches || !context) return;
-      const sequence = small.matches && tour.mobile ? tour.mobile : tour.desktop;
+      const compact = (upright.matches && tour.portrait) || tour.mobile;
+      const sequence = small.matches && compact ? compact : tour.desktop;
+      cropped = Boolean(sequence.portraitWidth);
       const last = sequence.count - 1;
-      let radius = small.matches ? 3 : 6;
-      const cache = new Map<number, HTMLImageElement>();
+      const { last: routeLast, fineFrom } = sequence.route ?? { last, fineFrom: last };
+      const mediaAt = (at: number) => {
+        const frame = at * routeLast;
+        return Math.min(last, Math.round(frame <= fineFrom ? frame : 2 * frame - fineFrom));
+      };
+      const progressOf = (index: number) =>
+        (index <= fineFrom ? index : (index + fineFrom) / 2) / routeLast;
+      const paced = (at: number) => (sequence.route ? pacedProgress(at) : at);
+      let radius = small.matches ? 12 : 20;
+      const cache = new Map<number, HTMLImageElement | ImageBitmap>();
+      const decoder = sequence.segments ? new WalkthroughDecoder(sequence.segments, (from, to) => {
+        for (const [index, image] of cache) {
+          if (index < from || index >= to) continue;
+          if (image instanceof ImageBitmap) image.close();
+          cache.delete(index);
+        }
+        if (painted >= from && painted < to) painted = -1;
+        schedule();
+      }) : undefined;
       let disposed = false;
       let target = 0;
       let landing = 0;
@@ -524,26 +598,49 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
       let scheduled = 0;
       let pending = 0;
       let pose: number | undefined;
-      let destination = -1;
-      let origin = 0;
-      let started = 0;
+      let updatedAt: number | undefined;
+      let speed = 0;
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      let rest: number | undefined;
+      let heading = 1;
+      let scrolledTo = window.scrollY;
       const loading = new Set<number>();
       function retain(index: number) {
         return index === landing || Math.abs(index - target) <= radius ||
           (tour.id === "showroom" && index === last && landing >= last * 0.8);
       }
       function request(index: number) {
-        if (pending >= 3 || index < 0 || index > last || cache.has(index) || loading.has(index))
+        // The frame to land on never queues behind frames waiting for another clip.
+        const free = pending < (decoder?.slots ?? 3) || (index === landing && decoder?.slots === 12);
+        if (!free || index < 0 || index > last || cache.has(index) || loading.has(index))
           return;
         pending++;
         loading.add(index);
+        if (decoder) {
+          decoder.frame(index).then(image => {
+            if (disposed) image.close();
+            else cache.set(index, image);
+          }).catch((error) => {
+            if (!disposed && index === target && !(error instanceof FrameSkipped)) {
+              setFallback(true);
+              dispose();
+            }
+          }).finally(() => {
+            pending--;
+            loading.delete(index);
+            if (!disposed) schedule();
+          });
+          return;
+        }
         const image = new Image();
         image.fetchPriority = index === landing || index === target ? "high" : "low";
         image.src = tour.id === "showroom" && index === 0 ? tour.poster : sequence.url(index);
         image
           .decode()
           .then(() => {
-            if (!disposed && retain(index)) cache.set(index, image);
+            // Keep completed requests until the next paint can use them.
+            // On a network connection the scroll target may already have moved.
+            if (!disposed) cache.set(index, image);
           })
           .catch(() => {
             if (!disposed && index === target) {
@@ -562,37 +659,53 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
         if (disposed) return;
         const bounds = measure();
         if (!bounds || panel.current?.open) return;
-        radius = small.matches ? 3 : 6;
+        radius = small.matches ? 12 : 20;
         const offset = window.scrollY - bounds.top;
-        const position = Math.max(0, Math.min(1, offset / bounds.distance));
+        let position = Math.max(0, Math.min(1, offset / bounds.distance));
         progress = offset >= 0 && offset <= bounds.distance ? position : undefined;
+        position = paced(position);
+        if (rest !== undefined) {
+          // Hold the settled frame until scrolling passes it or turns back.
+          if ((rest / routeLast - position) * heading > 0) position = rest / routeLast;
+          else rest = undefined;
+        }
         if (tour.id === "showroom") {
           const now = performance.now();
-          if (destination !== position) {
-            origin = pose ?? position;
-            destination = position;
-            started = now;
+          // A pause is not elapsed motion: counting it would jump to the end at once.
+          const elapsed = updatedAt === undefined ? 1 / 60 : Math.min(0.05, (now - updatedAt) / 1000);
+          // Critically damped spring. Keeping its speed between wheel notches joins
+          // them into one glide; touch already moves continuously, so it follows closer.
+          const stiffness = small.matches ? 26 : 13;
+          const gap = (pose ?? position) - position;
+          const push = (speed + stiffness * gap) * elapsed;
+          const decay = Math.exp(-stiffness * elapsed);
+          speed = (speed - stiffness * push) * decay;
+          pose = position + (gap + push) * decay;
+          updatedAt = now;
+          if (Math.abs(pose - position) * routeLast < 0.1 && Math.abs(speed) * routeLast < 1) {
+            pose = position;
+            speed = 0;
+            updatedAt = undefined;
           }
-          const t = Math.min(1, (now - started) / (small.matches ? 80 : 120));
-          pose = t === 1 ? position : position + (origin - position) * (1 - t) ** 3;
           if (pose !== position) schedule();
         }
         // Decode the final scroll destination while the eased pose catches up.
-        landing = Math.round(last * position);
-        const next = Math.round(last * (pose ?? position));
+        const before = landing;
+        landing = mediaAt(position);
+        if (landing !== before || painted < 0) decoder?.look(landing);
+        const next = mediaAt(pose ?? position);
         if (next !== target) direction = Math.sign(next - target);
         target = next;
-        for (const index of cache.keys())
-          if (!retain(index)) cache.delete(index);
         request(landing);
         request(target);
         // Keep the last pose ready as the sticky stage approaches its handoff.
         if (tour.id === "showroom" && landing >= last * 0.8 && pending < 2)
           request(last);
         // Reserve a decoder for new input and skip speculative frames during jumps.
-        for (let step = 1; landing === target && step <= radius && pending < 2; step++) {
+        const spare = (decoder?.slots ?? 3) - 1;
+        for (let step = 1; step <= radius && pending < spare; step++) {
           request(target + direction * step);
-          if (step === 1 && pending < 2) request(target - direction * step);
+          if (step === 1 && pending < spare) request(target - direction * step);
         }
         let frame = target;
         if (!cache.has(target)) {
@@ -604,18 +717,25 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
         }
         const image = cache.get(frame);
         if (!image || painted === frame) return;
-        if (canvas.width !== image.naturalWidth || canvas.height !== image.naturalHeight) {
-          canvas.width = image.naturalWidth;
-          canvas.height = image.naturalHeight;
+        const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width;
+        const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
         }
         context!.drawImage(image, 0, 0);
         if (tour.id === "showroom") {
-          canvas.dataset["pose"] = String(frame / last);
-          frameShowroom(canvas, routeTime(tour, frame / last));
+          canvas.dataset["pose"] = String(progressOf(frame));
+          frameShowroom(canvas, routeTime(tour, progressOf(frame)), cropped);
         }
         painted = frame;
-        if (frame > 0) setExplored(true);
-        setView({ progress: frame / last, sequence, ready: true });
+        for (const index of cache.keys())
+          if (index !== painted && !retain(index)) {
+            const old = cache.get(index);
+            if (old instanceof ImageBitmap) old.close();
+            cache.delete(index);
+          }
+        setView({ progress: progressOf(frame), sequence, ready: true });
       }
       function schedule() {
         if (!scheduled && !disposed) scheduled = requestAnimationFrame(update);
@@ -629,37 +749,72 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
       window.addEventListener("resize", schedule);
       const dialog = panel.current!;
       dialog.addEventListener("close", schedule);
-      window.addEventListener("scroll", schedule, { passive: true });
+      const scrolled = () => {
+        const turn = Math.sign(window.scrollY - scrolledTo);
+        scrolledTo = window.scrollY;
+        if (turn && turn !== heading) {
+          heading = turn;
+          rest = undefined;
+        }
+        clearTimeout(idle);
+        idle = setTimeout(() => {
+          if (progress === undefined || !sequence.route || sharpness.length !== routeLast + 1) return;
+          const from = Math.round(paced(progress) * routeLast);
+          // Already holding a sharp frame further along.
+          if (rest !== undefined && (rest - from) * heading > 0) return;
+          rest = sharpRest(from, heading);
+          schedule();
+        }, 140);
+        schedule();
+      };
+      window.addEventListener("scroll", scrolled, { passive: true });
       dispose = () => {
         disposed = true;
         observer.disconnect();
         window.removeEventListener("resize", schedule);
         cancelAnimationFrame(scheduled);
-        window.removeEventListener("scroll", schedule);
+        clearTimeout(idle);
+        window.removeEventListener("scroll", scrolled);
         dialog.removeEventListener("close", schedule);
+        decoder?.dispose();
+        for (const image of cache.values()) if (image instanceof ImageBitmap) image.close();
         cache.clear();
       };
-      schedule();
+      scrolled();
     }
     start();
     function switchMedia() {
-      if (tour.mobile && !reduced.matches) start(true);
+      if ((tour.mobile || tour.portrait) && !reduced.matches) start(true);
     }
     const reset = () => start();
     small.addEventListener("change", switchMedia);
+    upright.addEventListener("change", switchMedia);
     reduced.addEventListener("change", reset);
     return () => {
       dispose();
       small.removeEventListener("change", switchMedia);
+      upright.removeEventListener("change", switchMedia);
       reduced.removeEventListener("change", reset);
     };
   }, [tour]);
 
-  const chapter = tour.chapters.filter(([time]) => time <= view.progress).at(-1);
+  // Chapter times mark arrival, so name the room being entered from halfway there.
+  const chapter = tour.chapters
+    .filter(([time], i) => (time + (tour.chapters[i - 1]?.[0] ?? time)) / 2 <= view.progress)
+    .at(-1);
+  const stageIndex = chapter ? tour.chapters.indexOf(chapter) : 0;
+  const shownStage = useRef(stageIndex);
+  const stageDirection = stageIndex >= shownStage.current ? 1 : -1;
+  useEffect(() => {
+    shownStage.current = stageIndex;
+  }, [stageIndex]);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const title =
+    space === "residential" ? "Residential spaces" : fallback ? "Commercial spaces" : tour.title;
   return (
     <section ref={root} className="walk" data-tour={tour.id} data-static={fallback}
       style={tour.durationSeconds && !fallback ? {
-        height: `calc(100svh + var(--tour-travel) * ${(tour.routeTimes?.at(-1) ?? tour.durationSeconds) / totalSeconds})`,
+        height: `calc(100svh + var(--tour-travel) * ${(tour.routeTimes?.at(-1) ?? tour.durationSeconds) / totalSeconds} * ${tour.desktop.route ? pace.stretch : 1})`,
       } : undefined}>
       <div className="walk-stage">
         <img
@@ -672,85 +827,69 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
           }
         />
         <canvas ref={surface} hidden={fallback || !view.ready} aria-hidden="true" />
-        <div className="walk-copy">
-          <span>{fallback ? "Commercial · Architectural reference" : tour.label}</span>
-          <h1>{fallback ? "Commercial spaces" : tour.title}</h1>
+        <div className="walk-toggle" role="group" aria-label="Type of space">
+          {(["commercial", "residential"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={space === kind}
+              onClick={() => setSpace(kind)}
+            >
+              {space === kind && (
+                <motion.span
+                  layoutId="walk-toggle-pill"
+                  className="walk-toggle-pill"
+                  transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                />
+              )}
+              <span>{kind === "commercial" ? "Commercial" : "Residential"}</span>
+            </button>
+          ))}
         </div>
-        {!fallback &&
-          view.ready &&
-          surface.current &&
-          view.sequence.markers.map((marker) => {
-            const item = nameOf(marker);
-            const point = locate(marker, view.progress, surface.current!);
-            if (!item || !point) return null;
-            return (
-              <button
-                type="button"
-                className="walk-material"
-                key={marker.id}
-                style={point}
-                aria-label={item}
-                aria-haspopup="dialog"
-                onPointerDown={(e) => {
-                  press.current =
-                    e.isPrimary && e.button === 0
-                      ? {
-                          id: e.pointerId,
-                          x: e.clientX,
-                          y: e.clientY,
-                          scroll: window.scrollY,
-                          frame: view.progress,
-                          target: marker.id,
-                        }
-                      : null;
-                }}
-                onPointerMove={(e) => {
-                  const down = press.current;
-                  if (
-                    down &&
-                    down.id === e.pointerId &&
-                    Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8
-                  )
-                    press.current = null;
-                }}
-                onPointerCancel={() => {
-                  press.current = null;
-                }}
-                onClick={(e) => {
-                  const down = press.current;
-                  press.current = null;
-                  if (
-                    e.detail === 0 ||
-                    (down &&
-                      down.target === marker.id &&
-                      down.frame === view.progress &&
-                      Math.abs(window.scrollY - down.scroll) < 3 &&
-                      Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 8)
-                  )
-                    open(marker);
-                }}
-              />
-            );
-          })}
-        {!fallback && view.ready && view.sequence.markers.length > 0 && (
-          <p className="walk-hint" data-dismissed={explored}>
-            Tap or click materials to explore.
-          </p>
-        )}
+        {/* Everything over the picture sits in one column at the bottom left, so nothing
+            overlaps and the upper frame (where the reception wall sign is) stays clear. */}
+        <div className="walk-dock">
+        <div className="walk-copy">
+          {/* The title holds still for the whole walkthrough; only the space toggle swaps it. */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.h1
+              key={title}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.6, ease: EASE } }}
+              exit={{ opacity: 0, transition: { duration: 0.3, ease: EASE } }}
+            >
+              {title}
+            </motion.h1>
+          </AnimatePresence>
+        </div>
         <div className="walk-nav">
           {!fallback &&
             (view.ready ? (
               <>
-                <span>{chapter?.[1]} · Scroll to explore</span>
-                <progress aria-label="Walkthrough" value={view.progress} max={1} />
+                <span className="walk-stage-label">
+                  <RollingText
+                    className="walk-stage-number"
+                    value={pad(stageIndex + 1)}
+                    direction={stageDirection}
+                  />
+                  <span className="walk-stage-total">/ {pad(tour.chapters.length)}</span>
+                  <RollingText
+                    className="walk-stage-name"
+                    value={chapter?.[1] ?? ""}
+                    direction={stageDirection}
+                  />
+                </span>
               </>
             ) : (
-              <progress aria-label="Loading first frame" />
+              <span className="walk-stage-label" role="status">
+                Loading walkthrough…
+              </span>
             ))}
           <button ref={browse} aria-haspopup="dialog" onClick={() => open()}>
             Explore Materials
           </button>
           <a href="#products">Discover products ↓</a>
+        </div>
         </div>
         <dialog
           ref={panel}
@@ -777,7 +916,6 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
                   ),
               )}
               <Link to="/products">Browse products &rarr;</Link>
-              <Link to="/services">Browse services &rarr;</Link>
             </>
           ) : service ? (
             <>
@@ -791,16 +929,20 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
                   ))}
                 </ul>
               )}
-              <Link to="/services/$slug" params={{ slug: service.slug }}>
-                Explore service &rarr;
-              </Link>
-              <Link to="/contact">Enquire about this service &rarr;</Link>
+              <a href="/#contact" onClick={() => panel.current?.close()}>
+                Enquire about this service &rarr;
+              </a>
             </>
           ) : product ? (
             <>
               <img src={photoUrl(product)} alt={product[1]} />
+              <p>{product[2]}</p>
               <h2>{product[1]}</h2>
               <p>{product[4]}</p>
+              <details>
+                <summary>Finishes and specifications</summary>
+                <p>Ask us about available finishes, dimensions, and installation options for your project.</p>
+              </details>
               <Link to="/products/$slug" params={{ slug: product[0] }}>
                 View product →
               </Link>

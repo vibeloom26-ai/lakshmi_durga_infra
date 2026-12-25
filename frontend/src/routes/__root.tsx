@@ -12,7 +12,17 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { businessJsonLd } from "../lib/platform/site";
 import { PwaInstallPrompt } from "../components/pwa-install";
+import { MotionConfig } from "motion/react";
+import {
+  EASE,
+  IntroLoader,
+  PageCurtain,
+  RouteZoomLayer,
+  SmoothScroll,
+  introScript,
+} from "../components/motion";
 
 function NotFoundComponent() {
   return (
@@ -82,19 +92,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lakshmi Durga Interiors" },
+      { title: "Lakshmi Durga Infrastructure" },
       {
         name: "description",
-        content: "Thoughtfully designed interiors in Governorpet, Vijayawada.",
+        content:
+          "Glass, aluminium, ceiling and interior works in Ajith Singh Nagar, Vijayawada.",
       },
-      { name: "author", content: "Lakshmi Durga Interiors" },
-      { property: "og:title", content: "Lakshmi Durga Interiors" },
+      { name: "author", content: "Lakshmi Durga Infrastructure" },
+      { property: "og:title", content: "Lakshmi Durga Infrastructure" },
       {
         property: "og:description",
-        content: "Thoughtfully designed interiors in Governorpet, Vijayawada.",
+        content:
+          "Glass, aluminium, ceiling and interior works in Ajith Singh Nagar, Vijayawada.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#1b2531" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black" },
     ],
     links: [
       {
@@ -108,10 +123,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
-      { name: "theme-color", content: "#9a7b54" },
-      { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
+    // Business details for search engines (see src/lib/platform/site.ts).
+    scripts: [{ type: "application/ld+json", children: JSON.stringify(businessJsonLd()) }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -121,8 +135,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The intro script marks <html> before hydration, so its attributes may differ.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Decides before first paint whether this visit plays the intro. */}
+        <script dangerouslySetInnerHTML={{ __html: introScript }} />
         <HeadContent />
       </head>
       <body>
@@ -138,9 +155,17 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PwaInstallPrompt />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      {/* "user": with reduced motion, transforms are dropped and only fades remain. */}
+      <MotionConfig reducedMotion="user" transition={{ ease: EASE, duration: 1 }}>
+        <SmoothScroll>
+          <IntroLoader />
+          <PwaInstallPrompt />
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+          <RouteZoomLayer />
+          <PageCurtain />
+        </SmoothScroll>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }
