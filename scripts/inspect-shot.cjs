@@ -7,7 +7,7 @@ const { chromium } = require(require.resolve("playwright-core", {
 }));
 
 const leg = Number(process.argv[2]);
-const route = require("../src/lib/commercial-route.json");
+const route = require("../frontend/src/lib/commercial-route.json");
 if (!route[leg]?.folder) throw Error("Supply a segment number from 1 to 8");
 const duration = leg >= 3 ? 4 : route[leg].time - route[leg-1].time;
 const directory = route[leg].folder;

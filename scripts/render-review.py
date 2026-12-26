@@ -14,7 +14,7 @@ import imageio_ffmpeg
 
 PROJECT = Path(__file__).resolve().parents[1]
 MEDIA = PROJECT / "walk.local"
-REVIEW = PROJECT / "src/lib/commercial-review.json"
+REVIEW = PROJECT / "frontend/src/lib/commercial-review.json"
 FPS = 24
 
 

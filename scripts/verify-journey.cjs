@@ -6,7 +6,7 @@ const { chromium } = require(require.resolve("playwright-core", {
 }));
 const leg = Number(process.argv[2]);
 assert.ok(Number.isInteger(leg) && leg >= 2 && leg <= 8);
-const allClips = require("../src/lib/commercial-review.json");
+const allClips = require("../frontend/src/lib/commercial-review.json");
 const inspection = process.argv.includes("--inspection");
 const url = "http://127.0.0.1:8033/?commercial=" + (inspection ? "inspection" : "journey");
 const boundary = allClips.findIndex(clip => clip.inspectionOnly);
