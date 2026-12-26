@@ -1,0 +1,9 @@
+[
+  { "folder": "repair", "lastFrame": 288, "chapter": 2 },
+  { "folder": "shot-3", "lastFrame": 68, "chapter": 3 },
+  { "folder": "shot-4", "lastFrame": 96, "chapter": 4, "inspectionOnly": true },
+  { "folder": "shot-5", "lastFrame": 96, "chapter": 5, "inspectionOnly": true },
+  { "folder": "shot-6", "lastFrame": 96, "chapter": 6, "inspectionOnly": true },
+  { "folder": "shot-7", "lastFrame": 96, "chapter": 7, "inspectionOnly": true },
+  { "folder": "shot-8", "lastFrame": 96, "chapter": 8, "inspectionOnly": true }
+]

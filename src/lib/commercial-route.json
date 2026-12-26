@@ -1,0 +1,11 @@
+[
+  {"name":"Forecourt","time":0},
+  {"name":"Entrance","time":8,"folder":"forecourt-v1"},
+  {"name":"Threshold","time":12,"folder":"shot-2b"},
+  {"name":"Reception","time":16,"folder":"shot-3"},
+  {"name":"Corridor","time":23,"folder":"shot-4"},
+  {"name":"Workspace","time":30,"folder":"shot-5"},
+  {"name":"Conference","time":39,"folder":"shot-6"},
+  {"name":"Executive cabin","time":49,"folder":"shot-7"},
+  {"name":"Lounge","time":58,"folder":"shot-8"}
+]
