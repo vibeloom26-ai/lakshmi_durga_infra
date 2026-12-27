@@ -1,6 +1,120 @@
 ﻿@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @source "../src";
+/* Dedicated 3D walkthrough */
+.three-experience {
+  height: calc(100dvh - 96px);
+  min-height: 480px;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+  background: #090a0e;
+}
+.three-page {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #1b1d24 0%, #090a0e 72%);
+}
+.model-panel {
+  min-width: 0;
+  border-left: 1px solid rgba(226,184,114,.22);
+  background: radial-gradient(circle at 50% 45%, #25262d 0%, #111217 70%);
+  color: #fff;
+  overflow: hidden;
+}
+.model-panel-heading {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.model-panel-heading span { font-size: 13px; font-weight: 600; }
+.model-panel-heading small { color: rgba(255,255,255,.55); text-align: right; }
+.model-panel model-viewer { display: block; }
+.three-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.three-canvas.dragging { cursor: grabbing; }
+.three-canvas canvas { display: block; width: 100%; height: 100%; }
+.three-video { display: none; }
+.three-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #090a0e;
+  color: #e2b872;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.three-loader-error {
+  gap: 14px;
+  align-content: center;
+  text-align: center;
+  pointer-events: auto;
+}
+.three-loader-error p { margin: 0; }
+.three-loader-error button {
+  justify-self: center;
+  border: 1px solid #e2b872;
+  border-radius: 999px;
+  padding: 9px 15px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.three-loader-error button:hover { background: #e2b872; color: #17140f; }
+.three-hint {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 999px;
+  background: rgba(12,13,18,.72);
+  backdrop-filter: blur(12px);
+  color: white;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.three-progress {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  background: rgba(255,255,255,.08);
+}
+.three-progress div {
+  height: 100%;
+  background: #e2b872;
+  box-shadow: 0 0 12px rgba(226,184,114,.55);
+}
+@media (max-width: 700px) {
+  .three-experience {
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+  .three-page { height: calc(70dvh - 78px); min-height: 420px; }
+  .model-panel { height: 360px; border-left: 0; border-top: 1px solid rgba(226,184,114,.22); }
+  .three-hint { bottom: 26px; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
+}
 @custom-variant dark (&:is(.dark *));
 :root {
   --radius: 0.375rem;

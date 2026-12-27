@@ -28,7 +28,13 @@ export function Brand() {
     </div>
   );
 }
-export function PublicLayout({ children }: { children: ReactNode }) {
+export function PublicLayout({
+  children,
+  hideFooter = false,
+}: {
+  children: ReactNode;
+  hideFooter?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const { data } = useFooterSettings();
@@ -60,6 +66,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               ["/about", "About Us"],
               ["/services", "Services"],
               ["/projects", "Our Work"],
+              ["/3d", "3D"],
               ["/products", "Products"],
               ["/contact", "Contact"],
               ["/location", "Location"],
@@ -95,7 +102,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         </Button>
       </header>
       <main>{children}</main>
-      <footer className="footer">
+      {!hideFooter && <footer className="footer">
         <div className="footer-grid">
           <div>
             <Brand />
@@ -162,7 +169,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </span>
           <Link to="/admin/login">Studio administration ↗</Link>
         </div>
-      </footer>
+      </footer>}
       <a
         className="whatsapp"
         href={`https://wa.me/91${company.whatsapp}`}

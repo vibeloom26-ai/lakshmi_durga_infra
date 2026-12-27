@@ -4,9 +4,10 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
-    "build:dev": "vite build --mode development",
+    "sync:walkthrough": "node scripts/sync-walkthrough.mjs",
+    "dev": "node scripts/dev-walkthrough.mjs",
+    "build": "npm run sync:walkthrough && vite build",
+    "build:dev": "npm run sync:walkthrough && vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
