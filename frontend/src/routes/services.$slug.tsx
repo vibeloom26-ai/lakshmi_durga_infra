@@ -9,9 +9,11 @@ export const Route = createFileRoute("/services/$slug")({
     const item =
       serviceShowcase.find((service) => service.slug === params.slug) ??
       services.find((s) => s.slug === params.slug);
+    const cover = item && "cover" in item ? item.cover?.path : undefined;
     return pageHead(
       item?.name ?? "Unavailable",
-      item?.description ?? "Explore Lakshmi Durga Interiors.",
+      item?.description ?? "Explore Lakshmi Durga Infrastructure.",
+      { path: `/services/${params.slug}`, image: cover },
     );
   },
   component: Page,

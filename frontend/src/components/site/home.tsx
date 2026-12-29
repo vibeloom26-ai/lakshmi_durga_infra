@@ -1,6 +1,14 @@
-﻿import { Link } from "@tanstack/react-router";
-import { CinematicHero, commercialWalk, entranceRepair, entranceReview, fixture, showroomTour } from "./cinematic-hero";
+import { Link } from "@tanstack/react-router";
+import {
+  CinematicHero,
+  commercialWalk,
+  entranceRepair,
+  entranceReview,
+  fixture,
+  showroomTour,
+} from "./cinematic-hero";
 import { useEffect, useState } from "react";
+import { scrollToSection } from "@/components/motion";
 import { ArrowRight, ArrowUpRight, ArrowDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClientsShowcase, ClientTrustMarquee } from "@/components/ui/clients-showcase";
@@ -8,37 +16,24 @@ import { images } from "@/lib/platform/data";
 import { PublicLayout } from "./layout";
 import { ProductsAndServices } from "./products";
 import { CompanySections } from "./company-sections";
-import { ParallaxReveal } from "@/components/ui/parallax-reveal";
+import { WorkProcess } from "./work-process";
+import { OfficeLocation } from "./office-location";
+const commercialWalkthrough = entranceRepair([], "inspection");
+
 export function HomePage() {
-  const [preview, setPreview] = useState<typeof fixture | null>(null);
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      const mode = new URLSearchParams(location.search).get("commercial");
-      if (mode === "repair" || mode === "journey" || mode === "inspection") {
-        const files = Object.keys(import.meta.glob([
-          "/walk.local/repair/*.webp", "/walk.local/shot-[3-8]/*.webp",
-        ]));
-        setPreview(entranceRepair(files, mode));
-        return;
-      }
-      if (mode === null || mode === "showroom" || mode === "poster" || mode === "forecourt") {
-        const files = Object.keys(import.meta.glob([
-          "/walk.local/forecourt-v1/*.webp", "/walk.local/shot-2b/*.webp",
-          "/walk.local/shot-[3-8]/*.webp",
-        ]));
-        const showroom = showroomTour(files, mode === "forecourt" ? 1 : undefined);
-        if (mode === "poster") setPreview({ ...showroom, posterOnly: true });
-        else if (mode === "showroom" || !showroom.posterOnly) setPreview(showroom);
-        return;
-      }
-      setPreview(mode === "entrance" || mode === "review" ? commercialWalk : mode === "original" ? entranceReview : mode === "test" ? fixture : null);
-    }
-  }, []);
+  const preview = commercialWalkthrough;
   const [slide, setSlide] = useState(0);
+  // Arriving at /#about or /#contact (old page links redirect here), leave room for the navbar.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    const timer = setTimeout(() => scrollToSection(id, true), 60);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <PublicLayout>
-      {import.meta.env.DEV && preview ? (
-        preview === entranceReview || preview === commercialWalk ? (
+    <PublicLayout overlayHero={Boolean(preview)}>
+      {preview ? (
+        false ? (
           <div id="entrance-test">
             <CinematicHero tour={preview} />
           </div>
@@ -97,17 +92,20 @@ export function HomePage() {
           </div>
         </section>
       )}
+      <CompanySections parts={["proprietor"]} />
       <ProductsAndServices
         embedded
+        afterShowcase={<WorkProcess />}
         afterServices={
           <div className="client-exhibition">
-            <ClientsShowcase />
+            <ClientsShowcase limit={4} />
             <ClientTrustMarquee />
           </div>
         }
       />
-      <ParallaxReveal />
-      <CompanySections />
+      <CompanySections parts={["about"]} />
+      <CompanySections parts={["faq", "contact"]} />
+      <OfficeLocation />
     </PublicLayout>
   );
 }

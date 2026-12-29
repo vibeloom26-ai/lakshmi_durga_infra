@@ -2,74 +2,10 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X, Search, MapPin, Phone, Mail, Box } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { services, projects, company, processSteps, images } from "@/lib/platform/data";
+import { services, company, processSteps } from "@/lib/platform/data";
 import { PublicLayout, PageHeader, ContactCTA } from "./layout";
-import { ServiceCard, ProjectCard } from "./cards";
+import { ServiceCard } from "./cards";
 import { RequestForm } from "./forms";
-export function AboutPage() {
-  return (
-    <PublicLayout>
-      <PageHeader
-        title="Considered design. Personal spaces."
-        kicker="About our studio"
-        description="Lakshmi Durga Interiors brings together interior products, decoration and design solutions in Vijayawada."
-      />
-      <section className="section">
-        <div className="container-wide intro-grid">
-          <img src={images.living} alt="Illustrative living-room design" />
-          <div>
-            <div className="eyebrow text-primary">Our philosophy</div>
-            <h2>
-              A space that feels
-              <br />
-              <em>like you.</em>
-            </h2>
-            <p className="intro-copy">
-              Our catalogue spans wallpapers, flooring, window blinds, ceilings, profile doors,
-              modular kitchens, cupboards and greenery. We help you explore materials and finishes
-              as part of a considered interior.
-            </p>
-            <p className="intro-copy mt-4">
-              The supplied company profile also introduces Lakshmi Durga Infra Structure, led by
-              proprietor I. Nagaraju, with interior and exterior services.
-            </p>
-            <p className="sample-note mt-4">
-              Company dates in the supplied profile differ; no founding year or experience claims
-              are displayed.
-            </p>
-          </div>
-        </div>
-      </section>
-      <section className="section section-tinted">
-        <div className="container-wide">
-          <div className="eyebrow text-primary">Our approach</div>
-          <h2>Materials. People. Possibilities.</h2>
-          <div className="process-grid">
-            {["Listen first", "Explore materials", "Visualise together", "Refine the details"].map(
-              (s, i) => (
-                <div className="process-item" key={s}>
-                  <span className="num">0{i + 1}</span>
-                  <h3>{s}</h3>
-                  <p>
-                    {
-                      [
-                        "Every conversation begins with your requirements.",
-                        "Discover the products in our company catalogue.",
-                        "Review the concept before moving to execution.",
-                        "Discuss finishing choices with the company team.",
-                      ][i]
-                    }
-                  </p>
-                </div>
-              ),
-            )}
-          </div>
-        </div>
-      </section>
-      <ContactCTA />
-    </PublicLayout>
-  );
-}
 export function ServicesPage() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
@@ -194,7 +130,7 @@ export function ServiceDetail({ slug }: { slug: string }) {
               <h2>Start a conversation.</h2>
               <p>Tell us about your space and the finish you have in mind.</p>
               <Button variant="hero" asChild className="mt-5">
-                <Link to="/contact">
+                <Link to="/" hash="contact" hashScrollIntoView={false}>
                   Enquire about this service <ArrowUpRight />
                 </Link>
               </Button>
@@ -214,138 +150,6 @@ export function ServiceDetail({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
-    </PublicLayout>
-  );
-}
-export function ProjectsPage() {
-  const [category, setCategory] = useState("All");
-  const [search, setSearch] = useState("");
-  const filtered = projects.filter(
-    (p) =>
-      (category === "All" || p.category === category) &&
-      p.name.toLowerCase().includes(search.toLowerCase()),
-  );
-  return (
-    <PublicLayout>
-      <PageHeader
-        title="A collection of possibilities."
-        kicker="Our work"
-        description="Explore illustrative interior concepts. Verified completed-project stories will be added after the company confirms individual project details."
-      />
-      <section className="section">
-        <div className="container-wide">
-          <div className="filter-row">
-            {[
-              "All",
-              "Residential",
-              "Commercial",
-              "Kitchen",
-              "Bedroom",
-              "Living Room",
-              "Office",
-              "Custom Interiors",
-            ].map((c) => (
-              <Button
-                key={c}
-                size="sm"
-                variant={category === c ? "default" : "ghost"}
-                onClick={() => setCategory(c)}
-              >
-                {c}
-              </Button>
-            ))}
-            <input
-              className="search-input max-w-60"
-              aria-label="Search projects"
-              placeholder="Search concepts"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="image-grid">
-            {filtered.map((p) => (
-              <ProjectCard key={p.slug} project={p} />
-            ))}
-          </div>
-          {!filtered.length && (
-            <div className="empty-state">
-              <h2>No concepts in this selection yet.</h2>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCategory("All");
-                  setSearch("");
-                }}
-              >
-                View all concepts
-              </Button>
-            </div>
-          )}
-          <p className="sample-note mt-6">
-            Generated concept imagery. No completion, client or location claims.
-          </p>
-        </div>
-      </section>
-      <ContactCTA />
-    </PublicLayout>
-  );
-}
-export function ProjectDetail({ slug }: { slug: string }) {
-  const p = projects.find((p) => p.slug === slug);
-  return (
-    <PublicLayout>
-      <PageHeader
-        title={p?.name ?? "Concept unavailable"}
-        kicker={p?.category ?? "Our work"}
-        description={p?.description ?? "Please explore the available design concepts."}
-      />
-      {p && (
-        <section className="section">
-          <div className="container-wide">
-            <img src={p.image} className="detail-image" alt={p.name} />
-            <div className="detail-grid">
-              <div>
-                <h2>The concept</h2>
-                <p>
-                  {p.description} This illustrative concept is a starting point for a design
-                  conversation, not a completed company project.
-                </p>
-                <h2>Material direction</h2>
-                <div className="swatches">
-                  <span className="swatch swatch-ivory" title="Ivory" />
-                  <span className="swatch swatch-bronze" title="Bronze" />
-                  <span className="swatch swatch-charcoal" title="Charcoal" />
-                </div>
-                <p>
-                  Final material specifications, budget and measurements require individual
-                  consultation.
-                </p>
-              </div>
-              <aside>
-                <h2>Make it your own.</h2>
-                <Button variant="hero" asChild>
-                  <Link to="/book-consultation">
-                    Discuss your project <ArrowUpRight />
-                  </Link>
-                </Button>
-                <Button variant="outline" asChild className="mt-4">
-                  <Link to="/products">
-                    Browse products <Box />
-                  </Link>
-                </Button>
-              </aside>
-            </div>
-            <h2 className="mt-14">More inspiration</h2>
-            <div className="image-grid mt-7">
-              {projects
-                .filter((x) => x.slug !== slug)
-                .map((x) => (
-                  <ProjectCard key={x.slug} project={x} />
-                ))}
-            </div>
-          </div>
-        </section>
-      )}
     </PublicLayout>
   );
 }

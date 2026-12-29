@@ -1,6 +1,6 @@
 ﻿import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ProductPage } from "@/components/site/products";
-import { catalogue } from "@/lib/platform/catalogue";
+import { catalogue, photoUrl } from "@/lib/platform/catalogue";
 import { pageHead } from "@/lib/platform/metadata";
 
 export const Route = createFileRoute("/products/$slug")({
@@ -9,7 +9,13 @@ export const Route = createFileRoute("/products/$slug")({
     if (!product) throw notFound();
     return product;
   },
-  head: ({ loaderData }) => (loaderData ? pageHead(loaderData[1], loaderData[4]) : {}),
+  head: ({ loaderData }) =>
+    loaderData
+      ? pageHead(loaderData[1], loaderData[4], {
+          path: `/products/${loaderData[0]}`,
+          image: photoUrl(loaderData),
+        })
+      : {},
   component: RouteComponent,
 });
 

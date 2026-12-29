@@ -19,7 +19,7 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as LocationRouteImport } from './routes/location'
 import { Route as MyProjectsRouteImport } from './routes/my-projects'
 import { Route as ProcessRouteImport } from './routes/process'
-import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as QuoteRouteImport } from './routes/quote'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as TestimonialsRouteImport } from './routes/testimonials'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -43,6 +43,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminTestimonialsRouteImport } from './routes/admin.testimonials'
 import { Route as ProductsIndexRouteImport } from './routes/products.index'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
+import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
 import { Route as ServicesSlugRouteImport } from './routes/services.$slug'
 
@@ -96,9 +97,9 @@ const ProcessRoute = ProcessRouteImport.update({
   path: '/process',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProjectsRoute = ProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
+const QuoteRoute = QuoteRouteImport.update({
+  id: '/quote',
+  path: '/quote',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesRoute = ServicesRouteImport.update({
@@ -216,10 +217,15 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
   path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsSlugRoute = ProjectsSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => ProjectsRoute,
+  id: '/projects/$slug',
+  path: '/projects/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesSlugRoute = ServicesSlugRouteImport.update({
   id: '/$slug',
@@ -238,7 +244,7 @@ export interface FileRoutesByFullPath {
   '/location': typeof LocationRoute
   '/my-projects': typeof MyProjectsRoute
   '/process': typeof ProcessRoute
-  '/projects': typeof ProjectsRouteWithChildren
+  '/quote': typeof QuoteRoute
   '/services': typeof ServicesRouteWithChildren
   '/testimonials': typeof TestimonialsRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
@@ -264,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/services/$slug': typeof ServicesSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/products/': typeof ProductsIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -275,7 +282,7 @@ export interface FileRoutesByTo {
   '/location': typeof LocationRoute
   '/my-projects': typeof MyProjectsRoute
   '/process': typeof ProcessRoute
-  '/projects': typeof ProjectsRouteWithChildren
+  '/quote': typeof QuoteRoute
   '/services': typeof ServicesRouteWithChildren
   '/testimonials': typeof TestimonialsRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/services/$slug': typeof ServicesSlugRoute
   '/admin': typeof AdminIndexRoute
   '/products': typeof ProductsIndexRoute
+  '/projects': typeof ProjectsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -314,7 +322,7 @@ export interface FileRoutesById {
   '/location': typeof LocationRoute
   '/my-projects': typeof MyProjectsRoute
   '/process': typeof ProcessRoute
-  '/projects': typeof ProjectsRouteWithChildren
+  '/quote': typeof QuoteRoute
   '/services': typeof ServicesRouteWithChildren
   '/testimonials': typeof TestimonialsRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
@@ -340,6 +348,7 @@ export interface FileRoutesById {
   '/services/$slug': typeof ServicesSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/products/': typeof ProductsIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -354,7 +363,7 @@ export interface FileRouteTypes {
     | '/location'
     | '/my-projects'
     | '/process'
-    | '/projects'
+    | '/quote'
     | '/services'
     | '/testimonials'
     | '/admin/appointments'
@@ -380,6 +389,7 @@ export interface FileRouteTypes {
     | '/services/$slug'
     | '/admin/'
     | '/products/'
+    | '/projects/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -391,7 +401,7 @@ export interface FileRouteTypes {
     | '/location'
     | '/my-projects'
     | '/process'
-    | '/projects'
+    | '/quote'
     | '/services'
     | '/testimonials'
     | '/admin/appointments'
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/services/$slug'
     | '/admin'
     | '/products'
+    | '/projects'
   id:
     | '__root__'
     | '/'
@@ -429,7 +440,7 @@ export interface FileRouteTypes {
     | '/location'
     | '/my-projects'
     | '/process'
-    | '/projects'
+    | '/quote'
     | '/services'
     | '/testimonials'
     | '/admin/appointments'
@@ -455,6 +466,7 @@ export interface FileRouteTypes {
     | '/services/$slug'
     | '/admin/'
     | '/products/'
+    | '/projects/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -468,11 +480,13 @@ export interface RootRouteChildren {
   LocationRoute: typeof LocationRoute
   MyProjectsRoute: typeof MyProjectsRoute
   ProcessRoute: typeof ProcessRoute
-  ProjectsRoute: typeof ProjectsRouteWithChildren
+  QuoteRoute: typeof QuoteRoute
   ServicesRoute: typeof ServicesRouteWithChildren
   TestimonialsRoute: typeof TestimonialsRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
+  ProjectsSlugRoute: typeof ProjectsSlugRoute
   ProductsIndexRoute: typeof ProductsIndexRoute
+  ProjectsIndexRoute: typeof ProjectsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -547,11 +561,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProcessRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/projects': {
-      id: '/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof ProjectsRouteImport
+    '/quote': {
+      id: '/quote'
+      path: '/quote'
+      fullPath: '/quote'
+      preLoaderRoute: typeof QuoteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/services': {
@@ -715,12 +729,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/': {
+      id: '/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects/$slug': {
       id: '/projects/$slug'
-      path: '/$slug'
+      path: '/projects/$slug'
       fullPath: '/projects/$slug'
       preLoaderRoute: typeof ProjectsSlugRouteImport
-      parentRoute: typeof ProjectsRoute
+      parentRoute: typeof rootRouteImport
     }
     '/services/$slug': {
       id: '/services/$slug'
@@ -778,18 +799,6 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
-interface ProjectsRouteChildren {
-  ProjectsSlugRoute: typeof ProjectsSlugRoute
-}
-
-const ProjectsRouteChildren: ProjectsRouteChildren = {
-  ProjectsSlugRoute: ProjectsSlugRoute,
-}
-
-const ProjectsRouteWithChildren = ProjectsRoute._addFileChildren(
-  ProjectsRouteChildren,
-)
-
 interface ServicesRouteChildren {
   ServicesSlugRoute: typeof ServicesSlugRoute
 }
@@ -813,11 +822,13 @@ const rootRouteChildren: RootRouteChildren = {
   LocationRoute: LocationRoute,
   MyProjectsRoute: MyProjectsRoute,
   ProcessRoute: ProcessRoute,
-  ProjectsRoute: ProjectsRouteWithChildren,
+  QuoteRoute: QuoteRoute,
   ServicesRoute: ServicesRouteWithChildren,
   TestimonialsRoute: TestimonialsRoute,
   ProductsSlugRoute: ProductsSlugRoute,
+  ProjectsSlugRoute: ProjectsSlugRoute,
   ProductsIndexRoute: ProductsIndexRoute,
+  ProjectsIndexRoute: ProjectsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

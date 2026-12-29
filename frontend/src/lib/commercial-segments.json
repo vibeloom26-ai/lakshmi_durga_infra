@@ -1,0 +1,87 @@
+[
+  {
+    "start": 0,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-0-v8.mp4"
+  },
+  {
+    "start": 96,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-96-v8.mp4"
+  },
+  {
+    "start": 192,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-192-v11.mp4"
+  },
+  {
+    "start": 288,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-288-v11.mp4"
+  },
+  {
+    "start": 384,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-384-v11.mp4"
+  },
+  {
+    "start": 480,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-480-v11.mp4"
+  },
+  {
+    "start": 576,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-576-v10.mp4"
+  },
+  {
+    "start": 672,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-672-v8.mp4"
+  },
+  {
+    "start": 768,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-768-v8.mp4"
+  },
+  {
+    "start": 864,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-864-v8.mp4"
+  },
+  {
+    "start": 960,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-960-v8.mp4"
+  },
+  {
+    "start": 1056,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-1056-v8.mp4"
+  },
+  {
+    "start": 1152,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-1152-v8.mp4"
+  },
+  {
+    "start": 1248,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-1248-v8.mp4"
+  },
+  {
+    "start": 1344,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-1344-v8.mp4"
+  },
+  {
+    "start": 1440,
+    "count": 96,
+    "src": "/walkthrough/video/desktop-1440-v8.mp4"
+  },
+  {
+    "start": 1536,
+    "count": 89,
+    "src": "/walkthrough/video/desktop-1536-v8.mp4"
+  }
+]

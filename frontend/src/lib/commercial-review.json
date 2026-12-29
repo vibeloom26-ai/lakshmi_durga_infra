@@ -4,6 +4,7 @@
   { "folder": "shot-4", "lastFrame": 96, "chapter": 4, "inspectionOnly": true },
   { "folder": "shot-5", "lastFrame": 96, "chapter": 5, "inspectionOnly": true },
   { "folder": "shot-6", "lastFrame": 96, "chapter": 6, "inspectionOnly": true },
-  { "folder": "shot-7", "lastFrame": 96, "chapter": 7, "inspectionOnly": true },
-  { "folder": "shot-8", "lastFrame": 96, "chapter": 8, "inspectionOnly": true }
+  { "folder": "boardroom", "lastFrame": 120, "chapter": 7, "inspectionOnly": true },
+  { "folder": "shot-7", "lastFrame": 96, "chapter": 8, "inspectionOnly": true },
+  { "folder": "shot-8", "lastFrame": 96, "chapter": 9, "inspectionOnly": true }
 ]

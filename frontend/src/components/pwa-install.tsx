@@ -13,7 +13,10 @@ export function PwaInstallPrompt() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      // Always fetch /sw.js fresh, so a browser holding an older copy updates on its next visit.
+      void navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .catch(() => undefined);
     }
 
     const standalone =
@@ -49,7 +52,7 @@ export function PwaInstallPrompt() {
   }
 
   return (
-    <aside className="pwa-install-banner" role="dialog" aria-label="Install Lakshmi Durga app">
+    <aside className="pwa-install-banner" aria-label="Install Lakshmi Durga app">
       <div>
         <strong>Install Lakshmi Durga App</strong>
         <span>Quick access and cached pages on your mobile device.</span>
