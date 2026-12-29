@@ -355,6 +355,12 @@ export function ProductsPage() {
   );
 }
 
+export const productEnquiry = (name: string) =>
+    "https://wa.me/91" +
+    company.whatsapp +
+    "?text=" +
+    encodeURIComponent("Hello, I would like to enquire about " + name + ".");
+
 export function ProductPage({ product: initial }: { product: Product }) {
   const { products, waiting, unavailable } = useLiveCatalogue();
   const product = products.find((item) => item[0] === initial[0]);
@@ -382,11 +388,7 @@ export function ProductPage({ product: initial }: { product: Product }) {
         ...related.filter((item) => !belongsTo(item, group[1])),
       ]
     : related;
-  const whatsapp =
-    "https://wa.me/91" +
-    company.whatsapp +
-    "?text=" +
-    encodeURIComponent("Hello, I would like to enquire about " + name + ".");
+  const whatsapp = productEnquiry(name);
   return (
     <PublicLayout>
       <div className="product-catalogue">
