@@ -10,7 +10,9 @@ import { ManagedImage } from "@/components/site/managed-image";
 
 export const Route = createFileRoute("/location")({
   head: () =>
-    pageHead("Location", "Find Lakshmi Durga Interiors in Vijayawada and contact the team."),
+    pageHead("Location", "Find Lakshmi Durga Infrastructure in Ajith Singh Nagar, Vijayawada, and contact the team.", {
+      path: "/location",
+    }),
   component: Page,
 });
 

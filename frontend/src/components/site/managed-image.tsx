@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ImgHTMLAttributes } from "react";
+import type { ComponentProps, ImgHTMLAttributes } from "react";
+import { MaskImage } from "@/components/motion";
 import { apiConfig } from "@/lib/platform/api";
 import { optimizedImageUrl, readMedia } from "@/lib/platform/media";
 
@@ -12,4 +13,11 @@ export function useManagedImageUrl(source: string) {
 export function ManagedImage({ source, alt, ...props }: Props) {
   const url = useManagedImageUrl(source);
   return <img {...props} src={url} alt={alt || ""} />;
+}
+/** An admin-managed image with the site's soft reveal. */
+export function ManagedMaskImage({
+  source,
+  ...props
+}: Omit<ComponentProps<typeof MaskImage>, "src"> & { source: string }) {
+  return <MaskImage {...props} src={useManagedImageUrl(source)} />;
 }

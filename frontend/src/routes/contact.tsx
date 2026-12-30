@@ -1,14 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ContactPage } from "@/components/site/content";
-import { pageHead } from "@/lib/platform/metadata";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+// Contact is now a section of the landing page; old links land there.
 export const Route = createFileRoute("/contact")({
-  head: () => pageHead("Contact Our Studio", "Contact Lakshmi Durga Interiors in Vijayawada."),
-  validateSearch: (search: Record<string, unknown>): { service?: string } => ({
-    service: typeof search["service"] === "string" ? search["service"].trim().slice(0, 300) : "",
-  }),
-  component: Page,
+  beforeLoad: () => {
+    throw redirect({ to: "/", hash: "contact" });
+  },
 });
-function Page() {
-  const { service } = Route.useSearch();
-  return <ContactPage requestedService={service ?? ""} />;
-}
