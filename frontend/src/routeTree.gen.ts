@@ -20,7 +20,6 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as LocationRouteImport } from './routes/location'
 import { Route as MyProjectsRouteImport } from './routes/my-projects'
 import { Route as ProcessRouteImport } from './routes/process'
-import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as TestimonialsRouteImport } from './routes/testimonials'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -100,11 +99,6 @@ const MyProjectsRoute = MyProjectsRouteImport.update({
 const ProcessRoute = ProcessRouteImport.update({
   id: '/process',
   path: '/process',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectsRoute = ProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesRoute = ServicesRouteImport.update({
@@ -223,9 +217,9 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProjectsSlugRoute = ProjectsSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => ProjectsRoute,
+  id: '/projects/$slug',
+  path: '/projects/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesSlugRoute = ServicesSlugRouteImport.update({
   id: '/$slug',
@@ -245,7 +239,6 @@ export interface FileRoutesByFullPath {
   '/location': typeof LocationRoute
   '/my-projects': typeof MyProjectsRoute
   '/process': typeof ProcessRoute
-  '/projects': typeof ProjectsRouteWithChildren
   '/services': typeof ServicesRouteWithChildren
   '/testimonials': typeof TestimonialsRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
@@ -283,7 +276,6 @@ export interface FileRoutesByTo {
   '/location': typeof LocationRoute
   '/my-projects': typeof MyProjectsRoute
   '/process': typeof ProcessRoute
-  '/projects': typeof ProjectsRouteWithChildren
   '/services': typeof ServicesRouteWithChildren
   '/testimonials': typeof TestimonialsRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
@@ -323,7 +315,6 @@ export interface FileRoutesById {
   '/location': typeof LocationRoute
   '/my-projects': typeof MyProjectsRoute
   '/process': typeof ProcessRoute
-  '/projects': typeof ProjectsRouteWithChildren
   '/services': typeof ServicesRouteWithChildren
   '/testimonials': typeof TestimonialsRoute
   '/admin/appointments': typeof AdminAppointmentsRoute
@@ -364,7 +355,6 @@ export interface FileRouteTypes {
     | '/location'
     | '/my-projects'
     | '/process'
-    | '/projects'
     | '/services'
     | '/testimonials'
     | '/admin/appointments'
@@ -402,7 +392,6 @@ export interface FileRouteTypes {
     | '/location'
     | '/my-projects'
     | '/process'
-    | '/projects'
     | '/services'
     | '/testimonials'
     | '/admin/appointments'
@@ -441,7 +430,6 @@ export interface FileRouteTypes {
     | '/location'
     | '/my-projects'
     | '/process'
-    | '/projects'
     | '/services'
     | '/testimonials'
     | '/admin/appointments'
@@ -481,10 +469,10 @@ export interface RootRouteChildren {
   LocationRoute: typeof LocationRoute
   MyProjectsRoute: typeof MyProjectsRoute
   ProcessRoute: typeof ProcessRoute
-  ProjectsRoute: typeof ProjectsRouteWithChildren
   ServicesRoute: typeof ServicesRouteWithChildren
   TestimonialsRoute: typeof TestimonialsRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
+  ProjectsSlugRoute: typeof ProjectsSlugRoute
   ProductsIndexRoute: typeof ProductsIndexRoute
 }
 
@@ -565,13 +553,6 @@ declare module '@tanstack/react-router' {
       path: '/process'
       fullPath: '/process'
       preLoaderRoute: typeof ProcessRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/projects': {
-      id: '/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/services': {
@@ -737,10 +718,10 @@ declare module '@tanstack/react-router' {
     }
     '/projects/$slug': {
       id: '/projects/$slug'
-      path: '/$slug'
+      path: '/projects/$slug'
       fullPath: '/projects/$slug'
       preLoaderRoute: typeof ProjectsSlugRouteImport
-      parentRoute: typeof ProjectsRoute
+      parentRoute: typeof rootRouteImport
     }
     '/services/$slug': {
       id: '/services/$slug'
@@ -798,18 +779,6 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
-interface ProjectsRouteChildren {
-  ProjectsSlugRoute: typeof ProjectsSlugRoute
-}
-
-const ProjectsRouteChildren: ProjectsRouteChildren = {
-  ProjectsSlugRoute: ProjectsSlugRoute,
-}
-
-const ProjectsRouteWithChildren = ProjectsRoute._addFileChildren(
-  ProjectsRouteChildren,
-)
-
 interface ServicesRouteChildren {
   ServicesSlugRoute: typeof ServicesSlugRoute
 }
@@ -834,10 +803,10 @@ const rootRouteChildren: RootRouteChildren = {
   LocationRoute: LocationRoute,
   MyProjectsRoute: MyProjectsRoute,
   ProcessRoute: ProcessRoute,
-  ProjectsRoute: ProjectsRouteWithChildren,
   ServicesRoute: ServicesRouteWithChildren,
   TestimonialsRoute: TestimonialsRoute,
   ProductsSlugRoute: ProductsSlugRoute,
+  ProjectsSlugRoute: ProjectsSlugRoute,
   ProductsIndexRoute: ProductsIndexRoute,
 }
 export const routeTree = rootRouteImport
