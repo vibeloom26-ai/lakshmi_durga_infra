@@ -235,11 +235,16 @@ export function ThreeWalkthroughPage() {
         </section>
         <aside className="model-panel" aria-label="Interactive 3D model">
           <div className="model-panel-heading">
-            <span>Interactive 3D object</span>
+            <span>Commercial building</span>
             <small>Drag to rotate · Pinch to zoom</small>
           </div>
           {createElement("model-viewer", {
-            src: "https://modelviewer.dev/shared-assets/models/RobotExpressive.glb",
+            src: "/models/commercial-building.glb",
+            alt: "3D model of a four-storey commercial office building with blue glass wings",
+            // The model has no ground, so keep the camera above its unfinished base.
+            "camera-orbit": "30deg 72deg auto",
+            "min-camera-orbit": "auto 25deg auto",
+            "max-camera-orbit": "auto 80deg auto",
             "camera-controls": "",
             "touch-action": "pan-y",
             "shadow-intensity": "1",
