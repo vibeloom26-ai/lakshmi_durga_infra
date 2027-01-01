@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { httpRequest } from "@/lib/platform/api";
-import { getAdminSession } from "@/lib/platform/admin-auth";
+import { clearAdminSession, getAdminSession } from "@/lib/platform/admin-auth";
 import {
   defaultFooter,
   footerSettingsKey,
@@ -104,7 +104,8 @@ export function SettingsManager() {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!session) return;
-    const values = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const values = new FormData(form);
     const current = String(values.get("current") ?? "");
     const next = String(values.get("next") ?? "");
     const confirm = String(values.get("confirm") ?? "");
@@ -120,17 +121,20 @@ export function SettingsManager() {
         headers: { Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ current_password: current, new_password: next }),
       });
-      event.currentTarget.reset();
-      setNotice("Password changed. Sign in again with your new password.");
+      form.reset();
+      setNotice("Password changed. Taking you to sign in with your new password…");
+      clearAdminSession();
+      setTimeout(() => window.location.assign("/admin/login"), 2000);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not change password.");
     } finally {
       setBusy(false);
     }
   }
+  const canPublish = ["owner", "editor"].includes(session?.user.role ?? "");
   return (
     <div className="space-y-10">
-      <section>
+      <section hidden={!canPublish}>
         <h2>Website footer</h2>
         <p className="text-sm text-muted-foreground mb-5">
           Manage footer text and links. Add, edit, or delete links, then publish.

@@ -2,7 +2,8 @@
 
 Usage: python scripts/make-blueprints.py [slug ...]
 Writes public/images/blueprints/<slug>.json: {"w", "h", "paths": [svg path data, ...]}.
-Re-run after adding or replacing a photo in public/images/clients/.
+The site photos live in Cloudinary: to re-run, first download the client photos into
+public/images/clients/ (git-tracked photos are no longer kept there), then delete them.
 """
 import json, math, sys
 from pathlib import Path

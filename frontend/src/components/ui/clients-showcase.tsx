@@ -23,6 +23,7 @@ import {
   trustedClients,
   type ClientProject,
 } from "@/lib/platform/projects";
+import { useManagedImageUrl } from "@/components/site/managed-image";
 
 /** One slow row of client names: a full loop takes about 55 seconds; hover pauses it. */
 export function ClientTrustMarquee() {
@@ -56,7 +57,8 @@ export function ProjectTile({
 }) {
   const reduced = usePrefersReducedMotion();
   const image = useRef<HTMLSpanElement>(null);
-  const hidden = useZoomLanding("project-" + project.slug, image, { src: projectPhoto(project) });
+  const photo = useManagedImageUrl(projectPhoto(project));
+  const hidden = useZoomLanding("project-" + project.slug, image, { src: photo });
   return (
     <motion.div
       className="clients-gallery-tile glass-edge"
@@ -69,7 +71,7 @@ export function ProjectTile({
         to="/projects/$slug"
         params={{ slug: project.slug }}
         data-cursor
-        onClick={() => launchZoom("project-" + project.slug, image.current, projectPhoto(project))}
+        onClick={() => launchZoom("project-" + project.slug, image.current, photo)}
       >
         <span
           ref={image}
@@ -77,7 +79,7 @@ export function ProjectTile({
           style={hidden ? { visibility: "hidden" } : undefined}
         >
           <BlueprintReveal
-            src={projectPhoto(project)}
+            src={photo}
             blueprint={projectBlueprint(project)}
             alt={projectAlt(project)}
             width={project.width}
@@ -109,7 +111,15 @@ export function ProjectGrid({ projects, limited }: { projects: readonly ClientPr
 }
 
 /** The landing page's featured projects, with a link to the full gallery. */
-export function ClientsShowcase({ limit = 4 }: { limit?: number }) {
+export function ClientsShowcase({
+  limit = 4,
+  featured = [],
+}: {
+  limit?: number;
+  /** Slugs chosen in the admin panel; empty shows the first projects. */
+  featured?: string[];
+}) {
+  const chosen = featured.flatMap((slug) => listedProjects.find((p) => p.slug === slug) ?? []);
   return (
     <section className="clients-gallery" aria-labelledby="clients-title">
       <header className="clients-gallery-heading">
@@ -126,7 +136,7 @@ export function ClientsShowcase({ limit = 4 }: { limit?: number }) {
           <span>View all</span> <ArrowRight size={22} aria-hidden="true" />
         </Link>
       </header>
-      <ProjectGrid projects={listedProjects.slice(0, limit)} limited />
+      <ProjectGrid projects={(chosen.length ? chosen : listedProjects).slice(0, limit)} limited />
     </section>
   );
 }

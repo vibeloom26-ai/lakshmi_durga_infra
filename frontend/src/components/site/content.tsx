@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X, Search, MapPin, Phone, Mail, Box } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { services, company, processSteps } from "@/lib/platform/data";
+import { services, company, images, processSteps } from "@/lib/platform/data";
 import { PublicLayout, PageHeader, ContactCTA } from "./layout";
 import { ServiceCard } from "./cards";
 import { RequestForm } from "./forms";
+import { usePublicReviews } from "@/lib/platform/workspace";
+import { ManagedImage } from "./managed-image";
 export function ServicesPage() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
@@ -92,7 +94,7 @@ export function ServiceDetail({ slug }: { slug: string }) {
       <PageHeader title={s.name} kicker={s.category} description={s.description} />
       <section className="section">
         <div className="container-wide">
-          <img className="detail-image" src={s.image} alt={s.name} />
+          <ManagedImage className="detail-image" source={s.image} alt={s.name} />
           <div className="detail-grid">
             <div>
               <h2>Make it part of your space.</h2>
@@ -255,7 +257,7 @@ export function GalleryPage() {
                   aria-label={`Open ${g.name} photograph`}
                 >
                   <div className="image-wrap w-full">
-                    <img src={g.image} alt={g.name} loading="lazy" />
+                    <ManagedImage source={g.image} alt={g.name} loading="lazy" />
                   </div>
                 </Button>
                 <h3>{g.name}</h3>
@@ -288,7 +290,7 @@ export function GalleryPage() {
           >
             <X />
           </Button>
-          <img src={filtered[selected]?.image} alt={filtered[selected]?.name} />
+          <ManagedImage source={filtered[selected]?.image ?? images.living} alt={filtered[selected]?.name} />
           <p className="text-hero-foreground mt-4">
             {filtered[selected]?.name} · Catalogue imagery
           </p>
@@ -383,6 +385,7 @@ export function ContactPage({
   );
 }
 export function TestimonialsPage() {
+  const { data: reviews = [] } = usePublicReviews();
   return (
     <PublicLayout>
       <PageHeader
@@ -392,10 +395,24 @@ export function TestimonialsPage() {
       />
       <section className="section">
         <div className="container-wide">
-          <div className="empty-state">
-            <h2>Customer stories are being curated.</h2>
-            <p>There are no verified reviews published yet.</p>
-          </div>
+          {reviews.length ? (
+            <div className="grid md:grid-cols-2 gap-8">
+              {reviews.map((review) => (
+                <figure className="border p-7" key={review.id}>
+                  <blockquote className="leading-7 whitespace-pre-wrap">{review.message}</blockquote>
+                  <figcaption className="text-sm mt-5">
+                    <strong>{review.name}</strong>
+                    {review.service && ` · ${review.service}`}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">
+              <h2>Customer stories are being curated.</h2>
+              <p>There are no verified reviews published yet.</p>
+            </div>
+          )}
           <div className="max-w-3xl mx-auto mt-16">
             <h2>Share your experience.</h2>
             <RequestForm kind="feedback" />

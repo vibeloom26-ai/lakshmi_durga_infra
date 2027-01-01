@@ -1,6 +1,158 @@
 ﻿@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @source "../src";
+/* Dedicated 3D walkthrough */
+.three-experience {
+  height: calc(100dvh - 96px);
+  min-height: 480px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
+  background: #090a0e;
+}
+.three-page {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #1b1d24 0%, #090a0e 72%);
+}
+.model-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid rgba(226,184,114,.22);
+  background: radial-gradient(circle at 50% 45%, #25262d 0%, #111217 70%);
+  color: #fff;
+  overflow: hidden;
+}
+.model-panel-heading {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.model-panel-heading span { font-size: 13px; font-weight: 600; }
+.model-panel-heading small { color: rgba(255,255,255,.55); text-align: right; }
+.model-view { position: relative; flex: 1; min-height: 0; }
+.model-canvas { position: absolute; inset: 0; cursor: grab; }
+.model-canvas:active { cursor: grabbing; }
+.model-canvas canvas { display: block; width: 100%; height: 100%; }
+.model-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: #e2b872;
+  font-size: 13px;
+}
+.model-status img { width: 100%; max-height: 50vh; object-fit: contain; }
+.model-switch, .model-rooms { display: flex; flex-wrap: wrap; gap: 6px; }
+.model-panel button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(226,184,114,.4);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.model-panel button:hover { border-color: #e2b872; }
+.model-panel button[aria-pressed="true"] { background: #e2b872; color: #17140f; }
+.model-controls {
+  display: grid;
+  gap: 10px;
+  padding: 12px 88px 16px 16px;
+  border-top: 1px solid rgba(255,255,255,.08);
+}
+.model-controls small { color: rgba(255,255,255,.55); }
+.three-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.three-canvas.dragging { cursor: grabbing; }
+.three-canvas canvas { display: block; width: 100%; height: 100%; }
+.three-video { display: none; }
+.three-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #090a0e;
+  color: #e2b872;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.three-loader-error {
+  gap: 14px;
+  align-content: center;
+  text-align: center;
+  pointer-events: auto;
+}
+.three-loader-error p { margin: 0; }
+.three-loader-error button {
+  justify-self: center;
+  border: 1px solid #e2b872;
+  border-radius: 999px;
+  padding: 9px 15px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.three-loader-error button:hover { background: #e2b872; color: #17140f; }
+.three-hint {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 999px;
+  background: rgba(12,13,18,.72);
+  backdrop-filter: blur(12px);
+  color: white;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.three-progress {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  background: rgba(255,255,255,.08);
+}
+.three-progress div {
+  height: 100%;
+  background: #e2b872;
+  box-shadow: 0 0 12px rgba(226,184,114,.55);
+}
+@media (max-width: 700px) {
+  .three-experience {
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+  .three-page { height: calc(70dvh - 78px); min-height: 420px; }
+  .model-panel { height: 620px; border-left: 0; border-top: 1px solid rgba(226,184,114,.22); }
+  .model-panel-heading small { display: none; }
+  .three-hint { bottom: 26px; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
+}
 @custom-variant dark (&:is(.dark *));
 :root {
   /* Midnight Slate & Copper — brand palette (Google Stitch reference) */
@@ -833,6 +985,47 @@
 .admin-nav a:hover {
   opacity: 1;
 }
+.media-library-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 220px;
+  gap: 16px 24px;
+  align-items: end;
+  margin-bottom: 28px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.media-library-controls h2 {
+  font-size: 28px;
+  margin: 0 0 4px;
+}
+.media-library-controls > div:first-child p {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.media-section-select {
+  margin: 0;
+}
+.media-section-switcher {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.media-section-switcher button {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+@media (max-width: 700px) {
+  .media-library-controls {
+    grid-template-columns: 1fr;
+  }
+  .media-section-select {
+    max-width: none;
+  }
+}
 .admin-topbar {
   padding: 18px 36px;
   background: var(--card);
@@ -1502,7 +1695,6 @@ td {
     scale 0.2s ease;
 }
 .catalogue-category-icon {
-  --category-art: url("/images/product-category-icons.webp");
   position: relative;
   flex: 0 0 42px;
   height: 42px;
@@ -3243,6 +3435,8 @@ td {
   .walk[data-tour="showroom"] {--tour-travel:700svh}
 }
 .walk-stage::after { content:""; z-index:-1; background:linear-gradient(rgb(27 37 49 / 0.7),transparent 36%,transparent 70%,rgb(27 37 49 / 0.88)) }
+/* The residential walk fills the screen itself, so nothing is letterboxed. */
+.walk[data-tour] .walk-stage > :is(.home-walk-still,.home-walk-canvas) {object-fit:cover}
 .walk-copy,.walk-nav { position:absolute; inset:max(12%, 124px) 6% auto; }
 .walk-copy > span { display:flex; align-items:center; gap:14px; font-size:.8125rem; font-weight:600; text-transform:uppercase; letter-spacing:.18em; color:var(--amber) }
 .walk-copy > span::before { content:""; width:32px; height:1px; background:var(--amber) }
@@ -6210,3 +6404,87 @@ body:has(.walk-panel[open]) { overflow:hidden }
   #entrance-test .walk-stage {background:#171613}
 }
 @media(prefers-reduced-motion:reduce){#entrance-test .walk[data-static=false]{height:auto}}
+
+/* Menu button on the right during the walkthrough, while the navbar is hidden.
+   It opens the same slide-in navigation as the phone menu. */
+.walk-menu {
+  position: fixed;
+  z-index: 40;
+  top: max(24px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px 0 20px;
+  border: 1px solid var(--slate-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--midnight) 95%, transparent);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+}
+.walk-menu:hover { border-color: var(--amber); }
+@media (max-width: 760px) {
+  .walk-menu { top: max(12px, env(safe-area-inset-top)); right: 8px; width: 46px; min-height: 46px; padding: 0; justify-content: center; }
+  .walk-menu span { display: none; }
+}
+/* The phone slide-in navigation, on wider screens during the walkthrough. */
+@media (min-width: 801px) {
+  .site-nav[data-drawer="true"] .nav-links {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 64;
+    width: 390px;
+    padding: 0 21px 28px;
+    overflow-y: auto;
+    flex-direction: column;
+    align-items: start;
+    gap: 14px;
+    background: var(--background);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-elegant);
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .site-nav[data-drawer="true"] .nav-links.open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .site-nav[data-drawer="true"] .nav-links a { width: 100%; padding: 13px 0; }
+  .site-nav[data-drawer="true"] .nav-links a.active { color: var(--amber); }
+  .site-nav[data-drawer="true"] .nav-underline { display: none; }
+  .site-nav[data-drawer="true"] .mobile-nav-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(100% + 42px);
+    margin: 0 -21px 14px;
+    padding: 22px 21px;
+    border-bottom: 1px solid var(--border);
+  }
+  .site-nav[data-drawer="true"] .mobile-nav-header button {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  .site-nav[data-drawer="true"] .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 63;
+    border: 0;
+    background: rgb(13 29 44 / 0.62);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-nav[data-drawer="true"] .nav-links { transition: none; }
+}

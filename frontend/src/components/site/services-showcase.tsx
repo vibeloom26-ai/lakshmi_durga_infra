@@ -6,7 +6,6 @@ import {
   DimensionLine,
   EASE,
   ExplodedView,
-  MaskImage,
   RollingText,
   SplitText,
   isGliding,
@@ -22,14 +21,15 @@ import {
 import { useLiveServices } from "@/lib/platform/live-services";
 import { explodedViews } from "@/lib/platform/exploded-views";
 import { ContactCTA, PageHeader, PublicLayout } from "./layout";
+import { ManagedMaskImage, useImageResolver } from "./managed-image";
 
 export function ServicePhoto({ photo }: { photo?: ServiceImage }) {
   const [failed, setFailed] = useState<string>();
   if (!photo || failed === photo.path)
     return <div className="service-image-placeholder">Photo pending approval</div>;
   return (
-    <MaskImage
-      src={photo.path}
+    <ManagedMaskImage
+      source={photo.path}
       onError={() => setFailed(photo.path)}
       alt={photo.alt}
       loading="lazy"
@@ -54,6 +54,7 @@ const slideSeconds = 0.7;
 
 export function ServicesShowcase({ standalone = false }: { standalone?: boolean }) {
   const Title = standalone ? "h1" : "h2";
+  const image = useImageResolver();
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const stickyInset = useRef(0);
@@ -135,7 +136,7 @@ export function ServicesShowcase({ standalone = false }: { standalone?: boolean 
 
   // Have the neighbouring photos ready before scrolling reaches them.
   const upcoming = [catalogue[index + 1], catalogue[index + 2], catalogue[index - 1]]
-    .flatMap((item) => item?.cover?.path ?? [])
+    .flatMap((item) => (item?.cover ? image(item.cover.path) : []))
     .join("\n");
   useEffect(() => {
     if (!section.current || !upcoming) return;
@@ -439,6 +440,7 @@ export function ShowcaseServiceDetail({ slug }: { slug: string }) {
   const { services, waiting, unavailable } = useLiveServices();
   const service = services.find((item) => item.slug === slug && item.published);
   const exploded = explodedViews[slug];
+  const image = useImageResolver();
   if (waiting || unavailable || !service) {
     return (
       <PublicLayout>
@@ -496,7 +498,7 @@ export function ShowcaseServiceDetail({ slug }: { slug: string }) {
       </section>
       {exploded && (
         <ExplodedView
-          layers={exploded.layers}
+          layers={exploded.layers.map((layer) => ({ ...layer, src: image(layer.src) }))}
           heading={
             <>
               <p className="eyebrow">How it is made</p>

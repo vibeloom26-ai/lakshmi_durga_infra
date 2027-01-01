@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ArrowUpRight, CheckCircle2, LoaderCircle, Info } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { mockApi } from "@/lib/platform/api";
+import { sendRequest } from "@/lib/platform/workspace";
 import { services } from "@/lib/platform/data";
 export function RequestForm({
   kind,
@@ -15,12 +15,13 @@ export function RequestForm({
   return state === "success" ? (
     <div className="success-panel" role="status">
       <CheckCircle2 className="mx-auto text-success" size={32} />
-      <h2>{kind === "consultation" ? "Consultation request prepared" : "Thank you for sharing"}</h2>
+      <h2>{kind === "consultation" ? "Consultation request received" : "Thank you for sharing"}</h2>
       <p className="text-muted-foreground leading-7">
-        This is a demonstration. Your details have not been sent or saved permanently.
         {kind === "consultation"
-          ? " Appointments are requests until the company confirms them."
-          : ""}
+          ? "We have received your request. The appointment is confirmed only once we contact you."
+          : kind === "feedback"
+            ? "We have received your feedback. It is reviewed before it appears on the website."
+            : "We have received your enquiry and will contact you."}
       </p>
       <Button variant="outline" className="mt-6" onClick={() => setState("idle")}>
         Start another request
@@ -33,7 +34,7 @@ export function RequestForm({
         const data = Object.fromEntries(new FormData(e.currentTarget));
         setState("loading");
         try {
-          await mockApi.submit(kind, data);
+          await sendRequest(kind, data);
           setState("success");
         } catch (err) {
           setError(err instanceof Error ? err.message : "Please try again.");
@@ -51,7 +52,7 @@ export function RequestForm({
             name="phone"
             type="tel"
             required
-            pattern="[+0-9 ()-]{10,16}"
+            pattern="[+0-9 \(\)\-]{10,16}"
             autoComplete="tel"
             placeholder="Your contact number"
           />
@@ -135,6 +136,7 @@ export function RequestForm({
           <textarea
             name="message"
             required
+            maxLength={3000}
             placeholder={
               kind === "feedback"
                 ? "Share your experience"
@@ -142,10 +144,8 @@ export function RequestForm({
             }
           />
         </label>
-        <div className="span-all demo-banner">
-          <Info size={14} />
-          Demonstration only. Nothing will be sent or permanently stored.
-        </div>
+        {/* Hidden from people; automated spam fills it in and is then ignored. */}
+        <input name="website" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         {state === "error" && (
           <p role="alert" className="span-all text-destructive">
             {error}
@@ -156,7 +156,7 @@ export function RequestForm({
             {state === "loading" ? (
               <>
                 <LoaderCircle className="animate-spin" />
-                Preparing request…
+                Sending…
               </>
             ) : (
               <>

@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   DimensionLine,
   EASE,
-  MaskImage,
   Reveal,
   SplitText,
   TiltCard,
@@ -16,6 +15,7 @@ import { company } from "@/lib/platform/data";
 import { useLiveCatalogue } from "@/lib/platform/live-catalogue";
 import { PublicLayout } from "./layout";
 import { ServicesShowcase } from "./services-showcase";
+import { ManagedImage, ManagedMaskImage, useManagedImageUrl } from "./managed-image";
 
 const categoryIconPositions = ["7%", "35%", "63%", "92%"];
 
@@ -65,6 +65,7 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
   const suppressClick = useRef(false);
   const count = products.length;
   const current = products[active] ?? products[0]!;
+  const categoryArt = useManagedImageUrl("/images/product-category-icons.png");
   const latestProducts = useRef(products);
   useEffect(() => {
     latestProducts.current = products;
@@ -112,7 +113,7 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
   }, [count]);
 
   return (
-    <div className="product-catalogue">
+    <div className="product-catalogue" style={{ "--category-art": `url("${categoryArt}")` } as CSSProperties}>
       <section id="products" aria-labelledby="catalogue-title">
         <div className="catalogue-intro">
           <Title id="catalogue-title">
@@ -267,8 +268,8 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
                         }}
                         exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.3, ease: EASE } }}
                       >
-                        <MaskImage
-                          src={photoUrl(product)}
+                        <ManagedMaskImage
+                          source={photoUrl(product)}
                           alt={`${product[1]} sample finish`}
                           loading="lazy"
                           decoding="async"
@@ -395,10 +396,10 @@ export function ProductPage({ product: initial }: { product: Product }) {
             <Link to="/">Home</Link> / <Link to="/products">Products</Link> / {category}
           </nav>
           <div className="catalogue-detail-grid">
-            <MaskImage
+            <ManagedMaskImage
               frameClassName="catalogue-detail-frame"
               className="catalogue-detail-image"
-              src={photoUrl(product)}
+              source={photoUrl(product)}
               alt={name}
             />
             <div>
@@ -428,7 +429,7 @@ export function ProductPage({ product: initial }: { product: Product }) {
             <div className="catalogue-related">
               {ordered.slice(0, 4).map((item) => (
                 <Link key={item[0]} className="glass-edge" to="/products/$slug" params={{ slug: item[0] }}>
-                  <img src={photoUrl(item)} alt={`${item[1]} sample finish`} loading="lazy" />
+                  <ManagedImage source={photoUrl(item)} alt={`${item[1]} sample finish`} loading="lazy" />
                   <span>{item[1]}</span>
                 </Link>
               ))}
@@ -474,8 +475,8 @@ function ProductShowcase({ photos }: { photos: readonly ProductExample[] }) {
             onClick={() => setOpen(i)}
             aria-label={`View larger: ${photo.alt}`}
           >
-            <img
-              src={photo.src}
+            <ManagedImage
+              source={photo.src}
               alt={photo.alt}
               width={photo.width}
               height={photo.height}
@@ -502,8 +503,8 @@ function ProductShowcase({ photos }: { photos: readonly ProductExample[] }) {
           >
             <X size={22} />
           </button>
-          <img
-            src={current.src}
+          <ManagedImage
+            source={current.src}
             alt={current.alt}
             width={current.width}
             height={current.height}

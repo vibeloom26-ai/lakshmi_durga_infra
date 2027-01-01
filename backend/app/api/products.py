@@ -10,15 +10,15 @@ import logging
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.auth import current_user, db
 from app.core.config import get_settings
-from app.infrastructure.database import SystemSetting, User
+from app.infrastructure.database import AuditLog, SystemSetting, User
 
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
 setting_key = "product_catalogue"
@@ -50,9 +50,27 @@ class CatalogueUpdate(BaseModel):
         return self
 
 
-def require_editor(user: User = Depends(current_user)):
+def require_editor(
+    request: Request, user: User = Depends(current_user), session: Session = Depends(db)
+):
     if user.role not in {"owner", "editor"}:
         raise HTTPException(403, "Only catalogue editors can publish changes")
+    actor_id = user.id
+    yield
+    # Reached only when the request succeeded.
+    if request.method == "GET":
+        return
+    action = {"POST": "Uploaded", "PUT": "Published", "PATCH": "Updated", "DELETE": "Deleted"}
+    area = request.url.path.removeprefix("/api/").removeprefix("v1/").split("/")[0]
+    try:
+        session.add(AuditLog(
+            actor_id=actor_id, action=action.get(request.method, request.method), entity_type=area,
+            details={"description": "Website content"},
+        ))
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        logging.getLogger(__name__).warning("Could not write the audit log for %s", area)
 
 
 @router.get("")

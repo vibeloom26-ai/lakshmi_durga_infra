@@ -13,12 +13,12 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { motion, useInView, useScroll, useTransform } from "motion/react";
 import { useCompanySections, type CompanySectionsData } from "@/lib/platform/company-sections";
+import { sendRequest } from "@/lib/platform/workspace";
 import { useLiveServices } from "@/lib/platform/live-services";
 import {
   EASE,
   GlassDoors,
   Magnetic,
-  MaskImage,
   NumberTicker,
   Reveal,
   RevealGroup,
@@ -28,6 +28,7 @@ import {
   VIEWPORT,
   usePrefersReducedMotion,
 } from "@/components/motion";
+import { ManagedMaskImage } from "./managed-image";
 
 /** Years count up; anything else (a place name) rises out of a mask. */
 function Milestone({ title }: { title: string }) {
@@ -85,7 +86,7 @@ function Portrait({ src, alt }: { src: string; alt: string }) {
     <div className="company-portrait" ref={frame}>
       <div className="company-portrait-window">
         <motion.div className="company-portrait-drift" style={reduced ? {} : { y, scale: 1.12 }}>
-          <MaskImage src={src} alt={alt} loading="lazy" decoding="async" reveal="frame" />
+          <ManagedMaskImage source={src} alt={alt} loading="lazy" decoding="async" reveal="frame" />
         </motion.div>
       </div>
       <svg className="company-bracket company-bracket-start" viewBox="0 0 24 24" aria-hidden="true">
@@ -121,7 +122,7 @@ function Field({
   );
 }
 
-function Enquiry({ contact }: { contact: CompanySectionsData["contact"] }) {
+function Enquiry({ contact, save }: { contact: CompanySectionsData["contact"]; save: boolean }) {
   const { services } = useLiveServices();
   const [state, setState] = useState<"idle" | "sending" | "ready">("idle");
   const [link, setLink] = useState<string>();
@@ -141,6 +142,15 @@ function Enquiry({ contact }: { contact: CompanySectionsData["contact"] }) {
       encodeURIComponent(message);
     setLink(url);
     setState("sending");
+    // Also kept in the studio's enquiries. WhatsApp still opens if this fails.
+    if (save)
+      void sendRequest("enquiry", {
+        name: data.get("name"),
+        phone: data.get("phone"),
+        email: data.get("email"),
+        service: data.get("service"),
+        message: data.get("requirements"),
+      }).catch(() => undefined);
     // Let the check mark play first; browsers still treat this as the click's popup.
     setTimeout(() => {
       window.open(url, "_blank", "noopener,noreferrer");
@@ -220,7 +230,7 @@ function Enquiry({ contact }: { contact: CompanySectionsData["contact"] }) {
       </Magnetic>
       {state === "ready" && (
         <p role="status">
-          Review the prepared message in WhatsApp and send it when you’re ready.{" "}
+          We have received your details. To chat now, review the message in WhatsApp and send it.{" "}
           {link && (
             <a href={link} target="_blank" rel="noopener noreferrer">
               Open WhatsApp again
@@ -307,8 +317,8 @@ export function CompanySections({
               </div>
               <div className="company-journey">
                 <Reveal as="figure" y={40}>
-                  <MaskImage
-                    src={about.image}
+                  <ManagedMaskImage
+                    source={about.image}
                     alt="Architectural materials showroom concept"
                     loading="lazy"
                     decoding="async"
@@ -385,8 +395,8 @@ export function CompanySections({
                 <Reveal as="p" className="company-reveal-copy" y={14} delay={0.25}>
                   Find answers about our services, materials and project execution.
                 </Reveal>
-                <MaskImage
-                  src="/images/company/materials.jpg"
+                <ManagedMaskImage
+                  source="/images/company/materials.jpg"
                   alt="Travertine and timber samples with botanical shadows"
                   loading="lazy"
                   decoding="async"
@@ -493,8 +503,8 @@ export function CompanySections({
                   </a>
                 )}
                 <figure>
-                  <MaskImage
-                    src={contact.image}
+                  <ManagedMaskImage
+                    source={contact.image}
                     alt="Studio reception concept"
                     loading="lazy"
                     decoding="async"
@@ -504,7 +514,7 @@ export function CompanySections({
                   )}
                 </figure>
               </div>
-              <Enquiry contact={contact} />
+              <Enquiry contact={contact} save={!preview} />
             </section>
           )}
         </div>

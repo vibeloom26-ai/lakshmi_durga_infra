@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { EASE, RollingText } from "@/components/motion";
+import { EASE, RollingText, scrollToY } from "@/components/motion";
+import { ManagedImage } from "./managed-image";
 import { photoUrl } from "@/lib/platform/catalogue";
 import { useLiveCatalogue } from "@/lib/platform/live-catalogue";
 import { useLiveServices } from "@/lib/platform/live-services";
@@ -11,7 +12,10 @@ import reviewedClips from "@/lib/commercial-review.json";
 import videoSegments from "@/lib/commercial-segments.json";
 import sharpness from "@/lib/commercial-sharpness.json";
 import pace from "@/lib/commercial-pace.json";
+import { residentialRoute } from "@/lib/residential-route";
 import { FrameSkipped, WalkthroughDecoder, type VideoSegment } from "@/lib/walkthrough-video";
+
+const PhotoWalk = lazy(() => import("./photo-walk"));
 
 type Vertex = [number, number];
 
@@ -488,7 +492,7 @@ function frameShowroom(canvas: HTMLCanvasElement, seconds: number, cropped: bool
   canvas.style.objectPosition = `${fraction * 100}% 50%`;
 }
 
-export function CinematicHero({ tour }: { tour: Walkthrough }) {
+export function CinematicHero({ tour, headline }: { tour: Walkthrough; headline?: string }) {
   const { products } = useLiveCatalogue();
   const root = useRef<HTMLElement>(null);
   const surface = useRef<HTMLCanvasElement>(null);
@@ -508,6 +512,16 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
       : published.find((s) => s.slug === marker.slug)?.name;
   }
   const [space, setSpace] = useState<"commercial" | "residential">("commercial");
+  const residential = space === "residential";
+  const walk = residential ? residentialRoute : undefined;
+  const [room, setRoom] = useState(0);
+  function choose(kind: typeof space) {
+    if (kind === space) return;
+    // Each walk starts from its own front door.
+    scrollToY(Math.round(root.current!.getBoundingClientRect().top + window.scrollY));
+    setRoom(0);
+    setSpace(kind);
+  }
   function open(marker?: Marker) {
     setSelected(marker);
     const dialog = panel.current!;
@@ -517,6 +531,8 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
   }
 
   useEffect(() => {
+    // A photo walk draws itself; do not decode video behind it.
+    if (walk) return;
     const section = root.current!;
     const canvas = surface.current!;
     const context = canvas.getContext("2d", { alpha: false });
@@ -796,13 +812,15 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
       upright.removeEventListener("change", switchMedia);
       reduced.removeEventListener("change", reset);
     };
-  }, [tour]);
+  }, [tour, walk]);
 
   // Chapter times mark arrival, so name the room being entered from halfway there.
   const chapter = tour.chapters
     .filter(([time], i) => (time + (tour.chapters[i - 1]?.[0] ?? time)) / 2 <= view.progress)
     .at(-1);
-  const stageIndex = chapter ? tour.chapters.indexOf(chapter) : 0;
+  const stageIndex = walk ? room : chapter ? tour.chapters.indexOf(chapter) : 0;
+  const stageName = walk ? walk.rooms[room]! : (chapter?.[1] ?? "");
+  const stageCount = walk ? walk.rooms.length : tour.chapters.length;
   const shownStage = useRef(stageIndex);
   const stageDirection = stageIndex >= shownStage.current ? 1 : -1;
   useEffect(() => {
@@ -810,14 +828,19 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
   }, [stageIndex]);
   const pad = (n: number) => String(n).padStart(2, "0");
   const title =
-    space === "residential" ? "Residential spaces" : fallback ? "Commercial spaces" : tour.title;
+    space === "residential" ? "Residential spaces" : headline ? headline : fallback ? "Commercial spaces" : tour.title;
   return (
-    <section ref={root} className="walk" data-tour={tour.id} data-static={fallback}
-      style={tour.durationSeconds && !fallback ? {
+    <section ref={root} className="walk" data-tour={tour.id} data-static={fallback && !walk}
+      style={walk ? { height: `calc(100svh + ${walk.travel})` } : tour.durationSeconds && !fallback ? {
         height: `calc(100svh + var(--tour-travel) * ${(tour.routeTimes?.at(-1) ?? tour.durationSeconds) / totalSeconds} * ${tour.desktop.route ? pace.stretch : 1})`,
       } : undefined}>
       <div className="walk-stage">
-        <img
+        {walk && (
+          <Suspense key={walk.id} fallback={<img className="home-walk-still" src={walk.scenes[0]!.src} alt="" />}>
+            <PhotoWalk route={walk} section={root} onStage={setRoom} />
+          </Suspense>
+        )}
+        {!walk && <img
           src={tour.poster}
           hidden={tour.id === "showroom" && view.ready && !fallback}
           alt={
@@ -825,15 +848,15 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
               ? "Glazed commercial building viewed from the forecourt"
               : "Commercial building with reflective blue glazing and illuminated entrance"
           }
-        />
-        <canvas ref={surface} hidden={fallback || !view.ready} aria-hidden="true" />
+        />}
+        <canvas ref={surface} hidden={Boolean(walk) || fallback || !view.ready} aria-hidden="true" />
         <div className="walk-toggle" role="group" aria-label="Type of space">
           {(["commercial", "residential"] as const).map((kind) => (
             <button
               key={kind}
               type="button"
               aria-pressed={space === kind}
-              onClick={() => setSpace(kind)}
+              onClick={() => choose(kind)}
             >
               {space === kind && (
                 <motion.span
@@ -863,8 +886,8 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
           </AnimatePresence>
         </div>
         <div className="walk-nav">
-          {!fallback &&
-            (view.ready ? (
+          {(walk || !fallback) &&
+            (walk || view.ready ? (
               <>
                 <span className="walk-stage-label">
                   <RollingText
@@ -872,10 +895,10 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
                     value={pad(stageIndex + 1)}
                     direction={stageDirection}
                   />
-                  <span className="walk-stage-total">/ {pad(tour.chapters.length)}</span>
+                  <span className="walk-stage-total">/ {pad(stageCount)}</span>
                   <RollingText
                     className="walk-stage-name"
-                    value={chapter?.[1] ?? ""}
+                    value={stageName}
                     direction={stageDirection}
                   />
                 </span>
@@ -906,7 +929,7 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
           {!selected ? (
             <>
               <h2>Explore Materials</h2>
-              {tour.desktop.markers.map(
+              {!residential && tour.desktop.markers.map(
                 (marker) =>
                   nameOf(marker) && (
                     <button key={marker.id} onClick={() => open(marker)}>
@@ -919,7 +942,7 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
             </>
           ) : service ? (
             <>
-              {service.cover && <img src={service.cover.path} alt={service.cover.alt} />}
+              {service.cover && <ManagedImage source={service.cover.path} alt={service.cover.alt} />}
               <h2>{service.name}</h2>
               <p>{service.description}</p>
               {service.offerings.length > 0 && (
@@ -935,7 +958,7 @@ export function CinematicHero({ tour }: { tour: Walkthrough }) {
             </>
           ) : product ? (
             <>
-              <img src={photoUrl(product)} alt={product[1]} />
+              <ManagedImage source={photoUrl(product)} alt={product[1]} />
               <p>{product[2]}</p>
               <h2>{product[1]}</h2>
               <p>{product[4]}</p>

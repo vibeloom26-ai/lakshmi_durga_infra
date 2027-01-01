@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { company } from "@/lib/platform/data";
 import logo from "@/assets/company-logo.asset.json";
+import { ManagedImage } from "./managed-image";
 import { defaultFooter, useFooterSettings } from "@/lib/platform/footer-settings";
 import { useCompanySections } from "@/lib/platform/company-sections";
 import { serviceCategories } from "@/lib/platform/service-showcase";
@@ -33,7 +34,7 @@ import {
 
 type NavItem = {
   label: string;
-  to: "/" | "/projects" | "/products";
+  to: "/" | "/projects" | "/3d" | "/products";
   /** A section of the landing page, reached by smooth scrolling. */
   hash?: "about" | "contact";
 };
@@ -41,6 +42,7 @@ const navItems: readonly NavItem[] = [
   { label: "Home", to: "/" },
   { label: "About Us", to: "/", hash: "about" },
   { label: "Our Work", to: "/projects" },
+  { label: "3D", to: "/3d" },
   { label: "Products", to: "/products" },
   { label: "Contact", to: "/", hash: "contact" },
 ];
@@ -91,17 +93,25 @@ function SiteLink({
 /**
  * The navbar stays out of the way while the hero walkthrough fills the screen,
  * fades in once it has been scrolled past, and then stays for the rest of the page.
+ * Until then the menu button on the right opens the slide-in navigation.
  */
 function useHeaderState(menuOpen: boolean, overlayHero: boolean) {
   const { scrollY } = useScroll();
-  const [state, setState] = useState({ glass: false, hidden: overlayHero });
+  const [state, setState] = useState({
+    glass: false,
+    hidden: overlayHero,
+    overWalk: overlayHero,
+  });
   const update = useCallback(
     (now: number) => {
       const walk = document.querySelector(".walk");
-      const hidden = !menuOpen && walk ? walk.getBoundingClientRect().bottom > 96 : false;
+      const overWalk = walk ? walk.getBoundingClientRect().bottom > 96 : false;
+      const hidden = !menuOpen && overWalk;
       const glass = now > 40;
       setState((before) =>
-        before.glass === glass && before.hidden === hidden ? before : { glass, hidden },
+        before.glass === glass && before.hidden === hidden && before.overWalk === overWalk
+          ? before
+          : { glass, hidden, overWalk },
       );
     },
     [menuOpen],
@@ -113,7 +123,7 @@ function useHeaderState(menuOpen: boolean, overlayHero: boolean) {
 export function Brand() {
   return (
     <div className="brand">
-      <img className="company-logo" src={logo.url} alt="Lakshmi Durga company logo" />
+      <ManagedImage className="company-logo" source={logo.url} alt="Lakshmi Durga company logo" />
       <div>
         <div className="brand-name">LAKSHMI DURGA</div>
         <div className="brand-sub">INFRASTRUCTURE</div>
@@ -258,16 +268,22 @@ function Footer() {
 export function PublicLayout({
   children,
   overlayHero = false,
+  hideFooter = false,
 }: {
   children: ReactNode;
   /** The page opens on the full-screen walkthrough, so no space is kept for the navbar. */
   overlayHero?: boolean;
+  hideFooter?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const { pathname } = useLocation();
   useGlassEdges();
   const header = useHeaderState(open, overlayHero);
+  // The slide-in navigation belongs to the walkthrough on wide screens; do not leave it open.
+  useEffect(() => {
+    if (!header.overWalk) setOpen(false);
+  }, [header.overWalk]);
   const activeLabel =
     pathname === "/"
       ? "Home"
@@ -275,13 +291,16 @@ export function PublicLayout({
         ? "Our Work"
         : pathname.startsWith("/products")
           ? "Products"
-          : null;
+          : pathname === "/3d"
+            ? "3D"
+            : null;
   const underlined = hovered ?? activeLabel;
   return (
     <>
       <motion.header
         className="site-nav"
         data-glass={header.glass || open}
+        data-drawer={header.overWalk}
         inert={header.hidden}
         initial={false}
         animate={{ opacity: header.hidden ? 0 : 1 }}
@@ -350,9 +369,21 @@ export function PublicLayout({
         </Button>
         <ScrollProgress />
       </motion.header>
+      {overlayHero && header.overWalk && (
+        <button
+          type="button"
+          className="walk-menu"
+          aria-label="Open navigation"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          <span>Menu</span>
+          <Menu size={20} />
+        </button>
+      )}
       {!overlayHero && <div className="site-nav-spacer" aria-hidden="true" />}
       <main>{children}</main>
-      <Footer />
+      {!hideFooter && <Footer />}
       <MobileActionBar />
       <a
         className="whatsapp"

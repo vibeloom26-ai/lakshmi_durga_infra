@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Luxury Home 3D Walkthrough</title>
+  <style>
+    html, body { width: 100%; height: 100%; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1b1d24 0%, #090a0e 72%);
+      color: #fff;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    #canvas-container.dragging { cursor: grabbing; }
+    canvas { display: block; width: 100%; height: 100%; }
+    video { display: none; }
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      background: #090a0e;
+      color: #e2b872;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      transition: opacity .55s ease, visibility .55s;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #hint {
+      position: fixed;
+      z-index: 8;
+      left: 50%;
+      bottom: calc(106px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      max-width: calc(100vw - 32px);
+      padding: 9px 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      background: rgba(12,13,18,.72);
+      backdrop-filter: blur(12px);
+      font-size: 12px;
+      white-space: nowrap;
+      transition: opacity .35s ease;
+    }
+    #hint.hidden { opacity: 0; pointer-events: none; }
+    #room-nav {
+      position: fixed;
+      z-index: 9;
+      left: 50%;
+      bottom: calc(36px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 7px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      background: rgba(18,19,25,.72);
+      backdrop-filter: blur(12px);
+      -webkit-overflow-scrolling: touch;
+    }
+    #room-nav::-webkit-scrollbar { display: none; }
+    #room-nav button {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 999px;
+      padding: 9px 13px;
+      background: transparent;
+      color: rgba(255,255,255,.72);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: color .25s, background .25s;
+    }
+    #room-nav button.active { background: #e2b872; color: #17140f; }
+    #progress {
+      position: fixed;
+      z-index: 10;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(255,255,255,.08);
+    }
+    #progress-fill {
+      width: 0;
+      height: 100%;
+      background: #e2b872;
+      box-shadow: 0 0 12px rgba(226,184,114,.55);
+    }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Interactive 3D walkthrough"></div>
+  <video id="walkthrough-video" muted playsinline preload="auto" crossorigin="anonymous"></video>
+  <div id="loader">Loading 3D Walkthrough... 0%</div>
+  <div id="hint">Swipe to explore or tap a room below</div>
+  <div id="room-nav" aria-label="Room navigation"></div>
+  <div id="progress"><div id="progress-fill"></div></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const VIDEO_URL = './assets/walkthrough-web.mp4';
+    const ROOMS = [
+      { name: 'Exterior', time: null, ratio: 0.00 },
+      { name: 'Living Room', time: null, ratio: 0.20 },
+      { name: 'Kitchen', time: null, ratio: 0.38 },
+      { name: 'Master Bedroom', time: null, ratio: 0.54 },
+      { name: 'Balcony', time: null, ratio: 0.84 }
+    ];
+
+    const container = document.querySelector('#canvas-container');
+    const video = document.querySelector('#walkthrough-video');
+    const loader = document.querySelector('#loader');
+    const hint = document.querySelector('#hint');
+    const nav = document.querySelector('#room-nav');
+    const progressFill = document.querySelector('#progress-fill');
+
+    video.crossOrigin = 'anonymous';
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    const texture = new THREE.VideoTexture(video);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+
+    const geometry = new THREE.PlaneGeometry(16, 9, 40, 1);
+    const positions = geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i);
+      positions.setZ(i, 1.4 * Math.pow(x / 8, 2));
+    }
+    geometry.computeVertexNormals();
+    const screen = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture }));
+    scene.add(screen);
+    camera.lookAt(0, 0, 0);
+
+    let hintHidden = false;
+    let blobUrl = null;
+    let activeTransition = null;
+    let targetTime = 0;
+    let dragStartX = 0;
+    let dragStartTime = 0;
+    let dragging = false;
+    let pointerId = null;
+    let pointerX = 0;
+    let pointerY = 0;
+    let tiltX = 0;
+    let tiltY = 0;
+    let activeRoom = -1;
+    let videoReady = false;
+
+    function setLoaderText(percent) {
+      loader.textContent = `Loading 3D Walkthrough... ${Math.round(percent)}%`;
+    }
+
+    function hideHint() {
+      if (hintHidden) return;
+      hintHidden = true;
+      hint.classList.add('hidden');
+    }
+
+    async function unlockSeeking() {
+      try {
+        await video.play();
+        video.pause();
+      } catch (_) {}
+    }
+
+    function hideLoader() {
+      loader.classList.add('hidden');
+    }
+
+    function fitCameraToScreen() {
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const navSafeHeight = Math.min(150, height * .23);
+      const usableHeight = Math.max(1, height - navSafeHeight);
+      const usableAspect = width / usableHeight;
+      const distanceForHeight = 9 / (2 * Math.tan(fov / 2));
+      const distanceForWidth = 16 / (2 * Math.tan(fov / 2) * usableAspect);
+      camera.position.set(0, 0, Math.max(distanceForHeight, distanceForWidth) * 1.12);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function roomTime(room) {
+      if (room.time != null) return room.time;
+      return (video.duration || 0) * room.ratio;
+    }
+
+    function cubicEaseInOut(t) {
+      return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function glideTo(time) {
+      if (!videoReady || video.seeking) {
+        targetTime = THREE.MathUtils.clamp(time, 0, video.duration || 0);
+        video.currentTime = targetTime;
+        texture.needsUpdate = true;
+        return;
+      }
+      const start = video.currentTime;
+      const duration = THREE.MathUtils.clamp(Math.abs(time - start) * 550, 700, 2400);
+      activeTransition = { startValue: start, endValue: time, startAt: performance.now(), duration };
+    }
+
+    function setActiveRoom(index, shouldScroll = true) {
+      if (activeRoom === index) return;
+      activeRoom = index;
+      [...nav.children].forEach((button, i) => button.classList.toggle('active', i === index));
+      if (shouldScroll) {
+        const button = nav.children[index];
+        if (button) button.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+
+    function updateActiveRoomFromTime() {
+      if (!video.duration) return;
+      const ratio = video.currentTime / video.duration;
+      let nearest = 0;
+      let nearestDistance = Infinity;
+      ROOMS.forEach((room, i) => {
+        const roomRatio = room.time != null ? room.time / video.duration : room.ratio;
+        const distance = Math.abs(ratio - roomRatio);
+        if (distance < nearestDistance) {
+          nearest = i;
+          nearestDistance = distance;
+        }
+      });
+      setActiveRoom(nearest);
+    }
+
+    ROOMS.forEach((room, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = room.name;
+      button.addEventListener('click', () => {
+        unlockSeeking();
+        hideHint();
+        activeTransition = null;
+        glideTo(roomTime(room));
+        setActiveRoom(index);
+      });
+      nav.appendChild(button);
+    });
+
+    function normalizedPointer(event) {
+      const rect = container.getBoundingClientRect();
+      pointerX = THREE.MathUtils.clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+      pointerY = THREE.MathUtils.clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+    }
+
+    container.addEventListener('pointerdown', (event) => {
+      unlockSeeking();
+      hideHint();
+      activeTransition = null;
+      dragging = true;
+      pointerId = event.pointerId;
+      container.setPointerCapture(pointerId);
+      container.classList.add('dragging');
+      dragStartX = event.clientX;
+      dragStartTime = video.readyState >= 2 ? video.currentTime : 0;
+      normalizedPointer(event);
+    });
+
+    container.addEventListener('pointermove', (event) => {
+      normalizedPointer(event);
+      if (!dragging || event.pointerId !== pointerId) return;
+      const duration = video.duration || 0;
+      const distance = event.clientX - dragStartX;
+      targetTime = THREE.MathUtils.clamp(dragStartTime + (distance / container.clientWidth) * duration * 1.15, 0, duration);
+    });
+
+    function endPointer(event) {
+      if (!dragging || (event && event.pointerId !== pointerId)) return;
+      dragging = false;
+      container.classList.remove('dragging');
+      if (pointerId != null && container.hasPointerCapture(pointerId)) container.releasePointerCapture(pointerId);
+      pointerId = null;
+    }
+    container.addEventListener('pointerup', endPointer);
+    container.addEventListener('pointercancel', endPointer);
+
+    video.addEventListener('loadeddata', () => {
+      videoReady = true;
+      targetTime = video.currentTime;
+      hideLoader();
+      fitCameraToScreen();
+    });
+    video.addEventListener('seeked', () => { texture.needsUpdate = true; });
+    video.addEventListener('timeupdate', () => {
+      if (video.duration) progressFill.style.width = `${(video.currentTime / video.duration) * 100}%`;
+      if (!dragging && !activeTransition) updateActiveRoomFromTime();
+    });
+
+    async function preloadVideo() {
+      try {
+        const response = await fetch(VIDEO_URL);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.body) throw new Error('No response stream');
+        const length = Number(response.headers.get('content-length') || 0);
+        const reader = response.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          if (length) setLoaderText(received / length * 100);
+        }
+        blobUrl = URL.createObjectURL(new Blob(chunks, { type: 'video/mp4' }));
+        video.src = blobUrl;
+        video.load();
+      } catch (_) {
+        video.src = VIDEO_URL;
+        video.load();
+      }
+    }
+
+    window.addEventListener('resize', fitCameraToScreen);
+    fitCameraToScreen();
+    preloadVideo();
+
+    const clock = new THREE.Clock();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), .05);
+
+      if (activeTransition) {
+        const elapsed = now - activeTransition.startAt;
+        const t = Math.min(elapsed / activeTransition.duration, 1);
+        const eased = cubicEaseInOut(t);
+        const current = THREE.MathUtils.lerp(activeTransition.startValue, activeTransition.endValue, eased);
+        if (video.readyState >= 2 && !video.seeking) {
+          video.currentTime = THREE.MathUtils.clamp(current, 0, video.duration || 0);
+          texture.needsUpdate = true;
+        }
+        const sway = Math.sin(t * Math.PI);
+        screen.rotation.z = (activeTransition.endValue > activeTransition.startValue ? 1 : -1) * sway * .018;
+        if (t >= 1) {
+          activeTransition = null;
+          screen.rotation.z = 0;
+          updateActiveRoomFromTime();
+        }
+      } else {
+        screen.rotation.z *= Math.pow(.001, dt);
+      }
+
+      if (dragging && videoReady && video.readyState >= 2 && !video.seeking) {
+        const next = THREE.MathUtils.lerp(video.currentTime, targetTime, 1 - Math.pow(.0001, dt));
+        video.currentTime = THREE.MathUtils.clamp(next, 0, video.duration || 0);
+        texture.needsUpdate = true;
+      }
+
+      const desiredX = dragging ? pointerY * -.045 : 0;
+      const desiredY = dragging ? pointerX * .055 : 0;
+      tiltX += (desiredX - tiltX) * (1 - Math.pow(.001, dt));
+      tiltY += (desiredY - tiltY) * (1 - Math.pow(.001, dt));
+      screen.rotation.x = tiltX;
+      screen.rotation.y = tiltY;
+      texture.needsUpdate = true;
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+
+    window.addEventListener('beforeunload', () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    });
+  </script>
+</body>
+</html>

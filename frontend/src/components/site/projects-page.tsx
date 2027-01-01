@@ -30,6 +30,7 @@ import {
 } from "@/lib/platform/projects";
 import { company } from "@/lib/platform/data";
 import { ContactCTA, PublicLayout } from "./layout";
+import { useImageResolver, useManagedImageUrl } from "./managed-image";
 
 // Leaflet only loads on this page, and only in the browser.
 const ProjectsMap = lazy(() => import("./projects-map"));
@@ -40,6 +41,7 @@ const featured = listedProjects.find((project) => project.slug === "apcpdcl") ??
  * and a preview photo follows the cursor with a little lag, tilting with its speed.
  */
 function ProjectHoverList({ projects }: { projects: readonly ClientProject[] }) {
+  const image = useImageResolver();
   const [hovered, setHovered] = useState<ClientProject | null>(null);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -84,7 +86,7 @@ function ProjectHoverList({ projects }: { projects: readonly ClientProject[] }) 
           {hovered && (
             <motion.img
               key={hovered.slug}
-              src={projectPhoto(hovered)}
+              src={image(projectPhoto(hovered))}
               alt=""
               initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -99,6 +101,7 @@ function ProjectHoverList({ projects }: { projects: readonly ClientProject[] }) 
 }
 
 export function ProjectsPage() {
+  const image = useImageResolver();
   const fine = useFinePointer();
   const [view, setView] = useState<"grid" | "list">("grid");
   // Touch screens always get the card grid.
@@ -122,7 +125,7 @@ export function ProjectsPage() {
         </div>
         <BlueprintReveal
           className="projects-hero-media"
-          src={projectPhoto(featured)}
+          src={image(projectPhoto(featured))}
           blueprint={projectBlueprint(featured)}
           alt={projectAlt(featured)}
           width={featured.width}
@@ -183,7 +186,8 @@ export function ProjectDetailPage({ project }: { project: ClientProject }) {
   const reduced = usePrefersReducedMotion();
   const hero = useRef<HTMLDivElement>(null);
   const key = "project-" + project.slug;
-  const hidden = useZoomLanding(key, hero, { src: projectPhoto(project), launchOnLeave: true });
+  const photo = useManagedImageUrl(projectPhoto(project));
+  const hidden = useZoomLanding(key, hero, { src: photo, launchOnLeave: true });
   // Match by slug: on the client the loader data is a copy, not the same object.
   const index = listedProjects.findIndex((item) => item.slug === project.slug);
   const previous = listedProjects[(index - 1 + listedProjects.length) % listedProjects.length]!;
@@ -206,7 +210,7 @@ export function ProjectDetailPage({ project }: { project: ClientProject }) {
           }}
         >
           <img
-            src={projectPhoto(project)}
+            src={photo}
             alt={projectAlt(project)}
             width={project.width}
             height={project.height}

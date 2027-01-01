@@ -2,6 +2,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent }
 import { ArrowLeft, ArrowRight, Building2, Home, MessageCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { EASE, RevealGroup, RevealItem, scrollToSection, usePrefersReducedMotion } from "@/components/motion";
+import { sendRequest } from "@/lib/platform/workspace";
 import { useCompanySections } from "@/lib/platform/company-sections";
 import { useLiveServices } from "@/lib/platform/live-services";
 
@@ -111,6 +112,15 @@ export function QuoteWizard() {
     const url = `https://wa.me/${number.length === 10 ? "91" : ""}${number}?text=${encodeURIComponent(message)}`;
     setLink(url);
     setSent("sending");
+    // Also kept in the studio's enquiries. WhatsApp still opens if this fails.
+    void sendRequest("quote", {
+      name: answers.name,
+      phone: answers.phone,
+      service: answers.services.join(", "),
+      propertyType: answers.property,
+      location: answers.city,
+      size: `${answers.area.toLocaleString("en-IN")} sq ft`,
+    }).catch(() => undefined);
     setTimeout(() => {
       window.open(url, "_blank", "noopener,noreferrer");
       setSent("done");
@@ -348,7 +358,7 @@ export function QuoteWizard() {
       </div>
       {sent === "done" && (
         <p className="quote-done" role="status">
-          Your answers are ready in WhatsApp. Review the message and send it when you’re ready.{" "}
+          Your answers were sent to our team and are ready in WhatsApp. Review the message and send it to start a chat.{" "}
           <a href={link} target="_blank" rel="noopener noreferrer">
             Open WhatsApp again
           </a>
