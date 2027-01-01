@@ -8,6 +8,7 @@
     "dev": "node scripts/dev-walkthrough.mjs",
     "build": "npm run sync:walkthrough && vite build",
     "build:dev": "npm run sync:walkthrough && vite build --mode development",
+    "deploy:pages": "node scripts/deploy-pages.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
