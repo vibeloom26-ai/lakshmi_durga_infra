@@ -10,12 +10,11 @@ Usage: python scripts/measure-walk-motion.py [--sheet DIR]
 import argparse
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2 as cv
 import numpy as np
-import torch
-from torchvision.models.optical_flow import Raft_Large_Weights, raft_large
 
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "public/walkthrough/residential"
@@ -71,7 +70,7 @@ def film_shift(a, b):
     # Repeating details such as stair treads are easily mistaken for each other.
     steep = cv.dilate(steepness(near), np.ones((3, 3)), iterations=6)
     sure = smooth(sure * np.clip((0.5 - steep) / 0.2, 0, 1), 6)[..., None]
-    return smooth(near * sure + wide * (1 - sure), 3)
+    return gentle(smooth(near * sure + wide * (1 - sure), 3), 0.45)
 
 
 def sample(image, x, y):
@@ -82,6 +81,19 @@ def sample(image, x, y):
 def steepness(shift):
     slopes = [cv.Sobel(shift, cv.CV_32F, dx, dy, ksize=3, scale=1 / 8) for dx, dy in ((1, 0), (0, 1))]
     return np.sqrt(sum(slope**2 for slope in slopes).sum(2))
+
+
+def gentle(out, bend):
+    """Smooth wherever details would fold over each other or straight lines would ripple."""
+    for step in range(24):
+        steep = steepness(out)
+        if steep.max() < bend:
+            break
+        sigma = 6 + step * 2
+        fix = cv.dilate((steep > bend * 0.8).astype(np.float32), np.ones((3, 3)), iterations=sigma)
+        fix = cv.GaussianBlur(fix, (0, 0), sigma)[..., None]
+        out = out * (1 - fix) + cv.GaussianBlur(out, (0, 0), sigma) * fix
+    return out
 
 
 def settle(there, back, covered):
@@ -108,15 +120,7 @@ def settle(there, back, covered):
         use = cv.GaussianBlur(use, (0, 0), sigma * 1.5)[..., None]
         out = out * (1 - use) + value * use
     # Where levels meet, or the broad movement itself is wrong, smooth until it is gentle.
-    for step in range(24):
-        steep = steepness(out)
-        if steep.max() < bend:
-            break
-        sigma = 6 + step * 2
-        fix = cv.dilate((steep > bend * 0.8).astype(np.float32), np.ones((3, 3)), iterations=sigma)
-        fix = cv.GaussianBlur(fix, (0, 0), sigma)[..., None]
-        out = out * (1 - fix) + cv.GaussianBlur(out, (0, 0), sigma) * fix
-    return cv.GaussianBlur(out, (0, 0), 3), share
+    return cv.GaussianBlur(gentle(out, bend), (0, 0), 3), share
 
 
 def view(a, b, leg, shift, t):
@@ -150,7 +154,11 @@ def main():
     sheet, cache = given.sheet, given.cache
     turn, turns = map(int, given.share.split("/"))
     names, legs = journey(*route())
-    pictures = [cv.resize(cv.imread(str(MEDIA / f"{name}.webp")), (W, H), interpolation=cv.INTER_AREA) for name in names]
+    workers = ThreadPoolExecutor(6)
+    pictures = list(workers.map(
+        lambda name: cv.resize(cv.imread(str(MEDIA / f"{name}.webp")), (W, H), interpolation=cv.INTER_AREA), names))
+    films = {} if turns > 1 else {
+        i: workers.submit(film_shift, pictures[i], pictures[i + 1]) for i, leg in enumerate(legs) if leg == "film"}
     net = None
     tensor = lambda image: torch.from_numpy(image[..., ::-1].copy()).permute(2, 0, 1)[None].float() / 127.5 - 1
     stored, rows = [], []
@@ -160,7 +168,7 @@ def main():
             continue
         if leg == "film":
             if turns == 1:
-                shift = film_shift(pictures[i], pictures[i + 1])
+                shift = films[i].result()
                 small = cv.resize((shift / (W, H)).astype(np.float32), GRID, interpolation=cv.INTER_AREA)
                 stored.append(np.clip(np.round(small * 65536), -32767, 32767).astype("<i2"))
             continue
@@ -174,6 +182,9 @@ def main():
         if kept and kept.exists():
             there, back = np.load(kept)
         else:
+            # Only needed for pictures without a clip between them.
+            import torch
+            from torchvision.models.optical_flow import Raft_Large_Weights, raft_large
             net = net or raft_large(weights=Raft_Large_Weights.C_T_SKHT_V2).eval()
             with torch.inference_mode():
                 pair = net(torch.cat([tensor(a), tensor(b)]), torch.cat([tensor(b), tensor(a)]), num_flow_updates=10)[-1]

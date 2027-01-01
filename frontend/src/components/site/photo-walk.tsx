@@ -78,6 +78,8 @@ const KEEP = 3;
 const BEHIND = 6;
 const AHEAD = 16;
 const DOWNLOADS = 4;
+/** Tries per picture before giving up on moving pictures; one dropped download is not the end. */
+const TRIES = 4;
 
 function createRenderer(canvas: HTMLCanvasElement, { legs, motion }: WalkRoute) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
@@ -235,6 +237,7 @@ export default function PhotoWalk({
     let stage = -1;
     let reached = 0;
     const loading = new Set<number>();
+    const failures = new Map<number, number>();
 
     // Scroll position in, eased position out, the same forwards and backwards.
     const position = { at: 0 };
@@ -299,9 +302,12 @@ export default function PhotoWalk({
           .then((response) => (response.ok ? response.blob() : Promise.reject(response.status)))
           .then((blob) => createImageBitmap(blob))
           .then((image) => (disposed ? image.close() : renderer!.add(index, image)))
-          .catch(() => {
+          .catch(async () => {
+            const tries = (failures.get(index) ?? 0) + 1;
+            failures.set(index, tries);
             // Without this picture the walk cannot continue, so fall back to stills.
-            lost = true;
+            if (tries >= TRIES) lost = true;
+            else await new Promise((resolve) => setTimeout(resolve, 400 * tries));
           })
           .finally(() => {
             loading.delete(index);

@@ -1,10 +1,28 @@
 [
   {
+    "name": "street-walk",
+    "from": "01-exterior",
+    "to": "05-entrance",
+    "frames": 60
+  },
+  {
+    "name": "gate-walk",
+    "from": "05-entrance",
+    "to": "09-approach-elevator",
+    "frames": 40
+  },
+  {
     "name": "lift-ride",
     "from": "09-approach-elevator",
     "to": "12-closed-lift-doors",
     "frames": 32,
     "turnAfter": 24
+  },
+  {
+    "name": "home-arrival",
+    "from": "13-penthouse-doors-open",
+    "to": "16-turn-toward-dining",
+    "frames": 36
   },
   {
     "name": "dining-turn",
@@ -13,16 +31,34 @@
     "frames": 32
   },
   {
+    "name": "dining-approach",
+    "from": "17-dining-approach",
+    "to": "18-dining",
+    "frames": 12
+  },
+  {
     "name": "kitchen-walk",
     "from": "18-dining",
     "to": "21-kitchen",
     "frames": 32
   },
   {
+    "name": "stairs-walk",
+    "from": "21-kitchen",
+    "to": "25-stair-foot",
+    "frames": 56
+  },
+  {
     "name": "stair-climb",
     "from": "25-stair-foot",
     "to": "27-upper-landing",
     "frames": 48
+  },
+  {
+    "name": "bedroom-walk",
+    "from": "27-upper-landing",
+    "to": "28-master-bedroom",
+    "frames": 24
   },
   {
     "name": "balcony-walk",
