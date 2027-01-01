@@ -1,8 +1,11 @@
 """One-time migration of frontend/public/images into Cloudinary and media_assets.
 
 Run from backend: .\\.venv\\Scripts\\python.exe scripts\\migrate_public_media.py
-It is safe to run again: each source path has a stable Cloudinary public id.
+It is safe to run again: a file that already has a media record is skipped, so images
+replaced in the admin panel are never overwritten. To add images, put them back under
+frontend/public/images with the path the site uses, run this, then delete them.
 """
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
 
@@ -20,6 +23,8 @@ from app.infrastructure.database import MediaAsset, session_factory
 def classify(relative: Path) -> tuple[str, str]:
     parts = relative.parts
     name = relative.stem
+    if parts[0] == "exploded": return "services", f"exploded-{parts[1]}-{name}"
+    if parts[:2] == ("products", "examples"): return "products", f"product-example-{name}"
     if parts[0] == "services": return "services", f"service-{name}"
     if parts[0] == "products": return "products", f"product-{name}"
     if parts[0] == "company": return "company", f"company-{name}"
@@ -41,20 +46,26 @@ def main() -> None:
     cloudinary.config(cloud_name=settings.cloudinary_cloud_name, api_key=settings.cloudinary_api_key, api_secret=settings.cloudinary_api_secret, secure=True)
     files = [path for path in source.rglob("*") if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}]
     with factory() as session:
-        for order, path in enumerate(files):
+        known = {(row.metadata_ or {}).get("source_path") for row in session.scalars(select(MediaAsset))}
+        order = len(known)
+        pending = [path for path in files if f"/images/{path.relative_to(source).as_posix()}" not in known]
+
+        def upload(path: Path) -> tuple[Path, str, str]:
             relative = path.relative_to(source)
-            section, slot_key = classify(relative)
             public_id = "lakshmi-durga/" + relative.with_suffix("").as_posix()
-            existing = session.scalar(select(MediaAsset).where(MediaAsset.provider_public_id == public_id))
-            result = cloudinary.uploader.upload(str(path), public_id=public_id, overwrite=True, resource_type="image", use_filename=False, unique_filename=False)
-            metadata = {"section": section, "slot_key": slot_key, "title": path.stem.replace("-", " ").title(), "alt_text": path.stem.replace("-", " "), "display_order": order, "is_active": True, "source_path": f"/images/{relative.as_posix()}"}
-            if existing:
-                existing.secure_url = result["secure_url"]; existing.metadata_ = metadata
-            else:
-                session.add(MediaAsset(provider_public_id=public_id, secure_url=result["secure_url"], media_type="image", metadata_=metadata))
-            print(f"Uploaded {relative} -> {section}/{slot_key}")
-        session.commit()
-    print(f"Migrated {len(files)} images.")
+            # The WebP sheet shares its name with the PNG one, so it needs its own id.
+            if path.suffix.lower() == ".webp" and path.with_suffix(".png").exists():
+                public_id += "-webp"
+            result = cloudinary.uploader.upload(str(path), public_id=public_id, overwrite=False, resource_type="image", use_filename=False, unique_filename=False)
+            return relative, public_id, result["secure_url"]
+
+        with ThreadPoolExecutor(6) as pool:
+            for offset, (relative, public_id, url) in enumerate(pool.map(upload, pending)):
+                section, slot_key = classify(relative)
+                metadata = {"section": section, "slot_key": slot_key, "title": relative.stem.replace("-", " ").title(), "alt_text": relative.stem.replace("-", " "), "display_order": order + offset, "is_active": True, "source_path": f"/images/{relative.as_posix()}"}
+                session.add(MediaAsset(provider_public_id=public_id, secure_url=url, media_type="image", metadata_=metadata))
+                session.commit()
+    print(f"Uploaded {len(pending)} images; {len(files) - len(pending)} were already stored.")
 
 
 if __name__ == "__main__":

@@ -65,12 +65,7 @@ function Gallery({ embedded, products }: { embedded: boolean; products: Product[
   const suppressClick = useRef(false);
   const count = products.length;
   const current = products[active] ?? products[0]!;
-  const managedArt = useManagedImageUrl("/images/product-category-icons.png");
-  // Without an admin-uploaded sheet, use the lighter WebP copy.
-  const categoryArt =
-    managedArt === "/images/product-category-icons.png"
-      ? "/images/product-category-icons.webp"
-      : managedArt;
+  const categoryArt = useManagedImageUrl("/images/product-category-icons.png");
   const latestProducts = useRef(products);
   useEffect(() => {
     latestProducts.current = products;
@@ -480,8 +475,8 @@ function ProductShowcase({ photos }: { photos: readonly ProductExample[] }) {
             onClick={() => setOpen(i)}
             aria-label={`View larger: ${photo.alt}`}
           >
-            <img
-              src={photo.src}
+            <ManagedImage
+              source={photo.src}
               alt={photo.alt}
               width={photo.width}
               height={photo.height}
@@ -508,8 +503,8 @@ function ProductShowcase({ photos }: { photos: readonly ProductExample[] }) {
           >
             <X size={22} />
           </button>
-          <img
-            src={current.src}
+          <ManagedImage
+            source={current.src}
             alt={current.alt}
             width={current.width}
             height={current.height}

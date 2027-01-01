@@ -30,7 +30,7 @@ import {
 } from "@/lib/platform/projects";
 import { company } from "@/lib/platform/data";
 import { ContactCTA, PublicLayout } from "./layout";
-import { useManagedImageUrl } from "./managed-image";
+import { useImageResolver, useManagedImageUrl } from "./managed-image";
 
 // Leaflet only loads on this page, and only in the browser.
 const ProjectsMap = lazy(() => import("./projects-map"));
@@ -41,6 +41,7 @@ const featured = listedProjects.find((project) => project.slug === "apcpdcl") ??
  * and a preview photo follows the cursor with a little lag, tilting with its speed.
  */
 function ProjectHoverList({ projects }: { projects: readonly ClientProject[] }) {
+  const image = useImageResolver();
   const [hovered, setHovered] = useState<ClientProject | null>(null);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -85,7 +86,7 @@ function ProjectHoverList({ projects }: { projects: readonly ClientProject[] }) 
           {hovered && (
             <motion.img
               key={hovered.slug}
-              src={projectPhoto(hovered)}
+              src={image(projectPhoto(hovered))}
               alt=""
               initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -100,6 +101,7 @@ function ProjectHoverList({ projects }: { projects: readonly ClientProject[] }) 
 }
 
 export function ProjectsPage() {
+  const image = useImageResolver();
   const fine = useFinePointer();
   const [view, setView] = useState<"grid" | "list">("grid");
   // Touch screens always get the card grid.
@@ -123,7 +125,7 @@ export function ProjectsPage() {
         </div>
         <BlueprintReveal
           className="projects-hero-media"
-          src={projectPhoto(featured)}
+          src={image(projectPhoto(featured))}
           blueprint={projectBlueprint(featured)}
           alt={projectAlt(featured)}
           width={featured.width}

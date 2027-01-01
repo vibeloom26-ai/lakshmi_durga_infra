@@ -93,17 +93,25 @@ function SiteLink({
 /**
  * The navbar stays out of the way while the hero walkthrough fills the screen,
  * fades in once it has been scrolled past, and then stays for the rest of the page.
+ * Until then the menu button on the right opens the slide-in navigation.
  */
 function useHeaderState(menuOpen: boolean, overlayHero: boolean) {
   const { scrollY } = useScroll();
-  const [state, setState] = useState({ glass: false, hidden: overlayHero });
+  const [state, setState] = useState({
+    glass: false,
+    hidden: overlayHero,
+    overWalk: overlayHero,
+  });
   const update = useCallback(
     (now: number) => {
       const walk = document.querySelector(".walk");
-      const hidden = !menuOpen && walk ? walk.getBoundingClientRect().bottom > 96 : false;
+      const overWalk = walk ? walk.getBoundingClientRect().bottom > 96 : false;
+      const hidden = !menuOpen && overWalk;
       const glass = now > 40;
       setState((before) =>
-        before.glass === glass && before.hidden === hidden ? before : { glass, hidden },
+        before.glass === glass && before.hidden === hidden && before.overWalk === overWalk
+          ? before
+          : { glass, hidden, overWalk },
       );
     },
     [menuOpen],
@@ -272,6 +280,10 @@ export function PublicLayout({
   const { pathname } = useLocation();
   useGlassEdges();
   const header = useHeaderState(open, overlayHero);
+  // The slide-in navigation belongs to the walkthrough on wide screens; do not leave it open.
+  useEffect(() => {
+    if (!header.overWalk) setOpen(false);
+  }, [header.overWalk]);
   const activeLabel =
     pathname === "/"
       ? "Home"
@@ -288,6 +300,7 @@ export function PublicLayout({
       <motion.header
         className="site-nav"
         data-glass={header.glass || open}
+        data-drawer={header.overWalk}
         inert={header.hidden}
         initial={false}
         animate={{ opacity: header.hidden ? 0 : 1 }}
@@ -356,6 +369,18 @@ export function PublicLayout({
         </Button>
         <ScrollProgress />
       </motion.header>
+      {overlayHero && header.overWalk && (
+        <button
+          type="button"
+          className="walk-menu"
+          aria-label="Open navigation"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          <span>Menu</span>
+          <Menu size={20} />
+        </button>
+      )}
       {!overlayHero && <div className="site-nav-spacer" aria-hidden="true" />}
       <main>{children}</main>
       {!hideFooter && <Footer />}

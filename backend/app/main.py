@@ -11,6 +11,8 @@ from app.api.services import router as services_router
 from app.api.company_sections import router as company_sections_router
 from app.api.site_settings import router as site_settings_router
 from app.api.media import router as media_router
+from app.api.workspace import router as workspace_router
+from app.api.public import router as public_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 settings = get_settings()
@@ -21,6 +23,8 @@ app.include_router(services_router)
 app.include_router(company_sections_router)
 app.include_router(site_settings_router)
 app.include_router(media_router)
+app.include_router(workspace_router)
+app.include_router(public_router)
 if settings.frontend_origins:
     app.add_middleware(
         CORSMiddleware,

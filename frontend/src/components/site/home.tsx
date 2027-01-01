@@ -12,6 +12,8 @@ import { scrollToSection } from "@/components/motion";
 import { ArrowRight, ArrowUpRight, ArrowDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClientsShowcase, ClientTrustMarquee } from "@/components/ui/clients-showcase";
+import { ManagedImage } from "./managed-image";
+import type { HomeContent } from "@/lib/platform/workspace";
 import { images } from "@/lib/platform/data";
 import { PublicLayout } from "./layout";
 import { ProductsAndServices } from "./products";
@@ -20,7 +22,7 @@ import { WorkProcess } from "./work-process";
 import { OfficeLocation } from "./office-location";
 const commercialWalkthrough = entranceRepair([], "inspection");
 
-export function HomePage() {
+export function HomePage({ content }: { content: HomeContent | null }) {
   const preview = commercialWalkthrough;
   const [slide, setSlide] = useState(0);
   // Arriving at /#about or /#contact (old page links redirect here), leave room for the navbar.
@@ -38,12 +40,12 @@ export function HomePage() {
             <CinematicHero tour={preview} />
           </div>
         ) : (
-          <CinematicHero tour={preview} />
+          <CinematicHero tour={preview} headline={content?.headline ?? ""} />
         )
       ) : (
         <section className="hero">
-          <img
-            src={[images.living, images.kitchen, images.bedroom][slide]}
+          <ManagedImage
+            source={[images.living, images.kitchen, images.bedroom][slide] ?? images.living}
             alt="Illustrative contemporary interior with natural wood and soft ivory furnishings"
           />
           <div className="hero-content">
@@ -98,7 +100,7 @@ export function HomePage() {
         afterShowcase={<WorkProcess />}
         afterServices={
           <div className="client-exhibition">
-            <ClientsShowcase limit={4} />
+            <ClientsShowcase limit={4} featured={content?.featured ?? []} />
             <ClientTrustMarquee />
           </div>
         }

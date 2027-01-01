@@ -1,6 +1,16 @@
-import { createElement, useEffect, useRef, useState } from "react";
+import { ClientOnly } from "@tanstack/react-router";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { PublicLayout } from "./layout";
+
+const BuildingExplorer = lazy(() => import("./building-explorer"));
+const explorerFallback = (
+  <aside className="model-panel" aria-label="Interactive 3D buildings">
+    <div className="model-status" role="status">
+      <span>Loading 3D model…</span>
+    </div>
+  </aside>
+);
 
 export function ThreeWalkthroughPage() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -8,15 +18,6 @@ export function ThreeWalkthroughPage() {
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [hintVisible, setHintVisible] = useState(true);
   const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    if (document.querySelector('script[data-model-viewer="google"]')) return;
-    const script = document.createElement("script");
-    script.type = "module";
-    script.src = "https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js";
-    script.dataset.modelViewer = "google";
-    document.head.appendChild(script);
-  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -233,27 +234,11 @@ export function ThreeWalkthroughPage() {
             <div style={{ width: `${progress * 100}%` }} />
           </div>
         </section>
-        <aside className="model-panel" aria-label="Interactive 3D model">
-          <div className="model-panel-heading">
-            <span>Commercial building</span>
-            <small>Drag to rotate · Pinch to zoom</small>
-          </div>
-          {createElement("model-viewer", {
-            src: "/models/commercial-building.glb",
-            alt: "3D model of a four-storey commercial office building with blue glass wings",
-            // The model has no ground, so keep the camera above its unfinished base.
-            "camera-orbit": "30deg 72deg auto",
-            "min-camera-orbit": "auto 25deg auto",
-            "max-camera-orbit": "auto 80deg auto",
-            "camera-controls": "",
-            "touch-action": "pan-y",
-            "shadow-intensity": "1",
-            "auto-rotate": "",
-            "rotation-per-second": "12deg",
-            exposure: "1",
-            style: { width: "100%", height: "calc(100% - 52px)", background: "transparent" },
-          })}
-        </aside>
+        <ClientOnly fallback={explorerFallback}>
+          <Suspense fallback={explorerFallback}>
+            <BuildingExplorer />
+          </Suspense>
+        </ClientOnly>
       </div>
     </PublicLayout>
   );

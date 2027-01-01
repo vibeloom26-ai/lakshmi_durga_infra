@@ -13,6 +13,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { motion, useInView, useScroll, useTransform } from "motion/react";
 import { useCompanySections, type CompanySectionsData } from "@/lib/platform/company-sections";
+import { sendRequest } from "@/lib/platform/workspace";
 import { useLiveServices } from "@/lib/platform/live-services";
 import {
   EASE,
@@ -121,7 +122,7 @@ function Field({
   );
 }
 
-function Enquiry({ contact }: { contact: CompanySectionsData["contact"] }) {
+function Enquiry({ contact, save }: { contact: CompanySectionsData["contact"]; save: boolean }) {
   const { services } = useLiveServices();
   const [state, setState] = useState<"idle" | "sending" | "ready">("idle");
   const [link, setLink] = useState<string>();
@@ -141,6 +142,15 @@ function Enquiry({ contact }: { contact: CompanySectionsData["contact"] }) {
       encodeURIComponent(message);
     setLink(url);
     setState("sending");
+    // Also kept in the studio's enquiries. WhatsApp still opens if this fails.
+    if (save)
+      void sendRequest("enquiry", {
+        name: data.get("name"),
+        phone: data.get("phone"),
+        email: data.get("email"),
+        service: data.get("service"),
+        message: data.get("requirements"),
+      }).catch(() => undefined);
     // Let the check mark play first; browsers still treat this as the click's popup.
     setTimeout(() => {
       window.open(url, "_blank", "noopener,noreferrer");
@@ -220,7 +230,7 @@ function Enquiry({ contact }: { contact: CompanySectionsData["contact"] }) {
       </Magnetic>
       {state === "ready" && (
         <p role="status">
-          Review the prepared message in WhatsApp and send it when you’re ready.{" "}
+          We have received your details. To chat now, review the message in WhatsApp and send it.{" "}
           {link && (
             <a href={link} target="_blank" rel="noopener noreferrer">
               Open WhatsApp again
@@ -504,7 +514,7 @@ export function CompanySections({
                   )}
                 </figure>
               </div>
-              <Enquiry contact={contact} />
+              <Enquiry contact={contact} save={!preview} />
             </section>
           )}
         </div>

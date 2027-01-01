@@ -1,4 +1,5 @@
 import { companySectionsDefaults } from "./company-sections";
+import { cloudImage } from "./media";
 import { serviceShowcase } from "./service-showcase";
 
 /**
@@ -35,8 +36,10 @@ export const site = {
   ],
 };
 
-export const absoluteUrl = (path: string) =>
-  path.startsWith("https://") ? path : site.url + (path.startsWith("/") ? path : "/" + path);
+export const absoluteUrl = (path: string) => {
+  const url = cloudImage(path);
+  return url.startsWith("https://") ? url : site.url + (url.startsWith("/") ? url : "/" + url);
+};
 
 /** schema.org GeneralContractor (a LocalBusiness) for the whole company. */
 export function businessJsonLd() {

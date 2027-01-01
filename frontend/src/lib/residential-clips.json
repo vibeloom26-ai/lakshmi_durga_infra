@@ -1,0 +1,33 @@
+[
+  {
+    "name": "lift-ride",
+    "from": "09-approach-elevator",
+    "to": "12-closed-lift-doors",
+    "frames": 32,
+    "turnAfter": 24
+  },
+  {
+    "name": "dining-turn",
+    "from": "16-turn-toward-dining",
+    "to": "17-dining-approach",
+    "frames": 32
+  },
+  {
+    "name": "kitchen-walk",
+    "from": "18-dining",
+    "to": "21-kitchen",
+    "frames": 32
+  },
+  {
+    "name": "stair-climb",
+    "from": "25-stair-foot",
+    "to": "27-upper-landing",
+    "frames": 48
+  },
+  {
+    "name": "balcony-walk",
+    "from": "28-master-bedroom",
+    "to": "31-balcony",
+    "frames": 32
+  }
+]

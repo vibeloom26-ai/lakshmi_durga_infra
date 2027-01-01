@@ -4,6 +4,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LeafletMap } from "leaflet";
 import { EASE, SplitText } from "@/components/motion";
+import { ManagedImage } from "./managed-image";
 import { mapView } from "@/lib/platform/map";
 import { listedProjects, projectAlt, projectPhoto, type ClientProject } from "@/lib/platform/projects";
 
@@ -127,7 +128,7 @@ export default function ProjectsMap() {
               >
                 <X size={16} aria-hidden="true" />
               </button>
-              <img src={projectPhoto(shown)} alt={projectAlt(shown)} width={shown.width} height={shown.height} />
+              <ManagedImage source={projectPhoto(shown)} alt={projectAlt(shown)} width={shown.width} height={shown.height} />
               <div className="projects-map-card-body">
                 <strong>{shown.name}</strong>
                 {shown.description && <small>{shown.description}</small>}

@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.infrastructure.database import AdminSession, User, session_factory
+from app.infrastructure.database import AdminSession, AuditLog, User, session_factory
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 security = HTTPBearer()
@@ -98,6 +98,7 @@ def login(request: LoginRequest, response: Response, session: Session = Depends(
             expires_at=expires,
         )
     )
+    session.add(AuditLog(actor_id=user.id, action="Signed in", entity_type="workspace", details={}))
     session.commit()
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
