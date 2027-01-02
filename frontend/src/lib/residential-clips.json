@@ -2,12 +2,24 @@
   {
     "name": "street-walk",
     "from": "01-exterior",
-    "to": "05-entrance",
-    "frames": 60
+    "to": "04b-gate-open",
+    "frames": 50
+  },
+  {
+    "name": "gate-in",
+    "from": "04b-gate-open",
+    "to": "04c-courtyard",
+    "frames": 24
+  },
+  {
+    "name": "courtyard-walk",
+    "from": "04c-courtyard",
+    "to": "04d-building-entrance",
+    "frames": 24
   },
   {
     "name": "gate-walk",
-    "from": "05-entrance",
+    "from": "04d-building-entrance",
     "to": "09-approach-elevator",
     "frames": 40
   },

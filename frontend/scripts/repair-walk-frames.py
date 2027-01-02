@@ -1,19 +1,25 @@
-"""Replace damaged frames inside a residential clip with a 3D camera move between clean ones.
+"""Draw residential walk frames as a 3D camera move between two clean pictures.
 
 Generated clips sometimes smear a door frame, turn a door see-through or fade between two
-views. Frames FIRST to LAST of CLIP are drawn again from the clean frame before them and the
-clean frame after them, with the 3D move of scripts/bake-3d-moves.py: each picture's depth
-carries near things past far things, so nothing shows double. Frame 0 is the clip's starting
-picture and frame N + 1 its end picture.
+views, and some pictures have no clip joining them at all. This draws the frames between
+two pictures with the 3D move of scripts/bake-3d-moves.py: each picture's depth carries
+near things past far things, so nothing shows double.
+
+  repair CLIP FIRST LAST   frames FIRST to LAST of CLIP, from the frames either side
+                           (frame 0 is the clip's starting picture, N + 1 its end picture)
+  join FOLDER FROM TO N    N new frames FOLDER/START.webp onwards, from picture FROM to
+                           picture TO, both named as in the media folder, for example
+                           "street-walk/36" or "04c-courtyard" [--start 1]
+                           [--place LEFT,TOP,SIZE where TO sits in FROM, if matching fails]
 
 Check the printed fit, then the preview: most matches should land within 5 px. Two views
 that disagree about the building cannot be joined this way; they need a new clip.
 Run scripts/measure-walk-motion.py afterwards.
 
 Needs what bake-3d-moves.py needs (opencv-python, numpy, pillow, onnxruntime and a Depth
-Anything V2 small model, .onnx) plus torch and torchvision for the matches.
-Usage: python scripts/repair-walk-frames.py CLIP FIRST LAST --depth MODEL.onnx --cache DIR
-       [--sheet FILE.jpg]   (--sheet: a preview only, nothing is replaced)
+Anything V2 small model, .onnx); torch and torchvision for the finest matches, if present.
+Usage: python scripts/repair-walk-frames.py repair|join ... --depth MODEL.onnx --cache DIR
+       [--sheet FILE.jpg]   (--sheet: a preview only, nothing is written to the site)
 """
 import argparse
 import importlib.util
@@ -91,55 +97,87 @@ def matches(a, b, leg, path):
     np.save(path, pair.permute(0, 2, 3, 1).numpy())
 
 
-def main():
-    options = argparse.ArgumentParser()
-    options.add_argument("clip")
-    options.add_argument("first", type=int)
-    options.add_argument("last", type=int)
-    options.add_argument("--depth", type=Path, required=True)
-    options.add_argument("--cache", type=Path, required=True)
-    options.add_argument("--sheet", type=Path)
-    given = options.parse_args()
-    clip = next(c for c in json.loads(LIST.read_text()) if c["name"] == given.clip)
-    assert 1 <= given.first <= given.last <= clip["frames"], "frames must lie inside the clip"
-    start, end = given.first - 1, given.last + 1
-
+def bridge(first, second, count, cache, depth, size=(1600, 900), place=None):
+    """count frames of a 3D move from picture file first to picture file second."""
     # The move code reads pictures by name from one folder; give it the two ends.
-    work = given.cache / f"{clip['name']}-{start}-{end}"
+    work = cache / f"{first.parent.name}-{first.stem}--{second.parent.name}-{second.stem}"
     work.mkdir(parents=True, exist_ok=True)
-    names = [f"{clip['name']}-{k}" for k in (start, end)]
-    pictures = []
-    for name, k in zip(names, (start, end)):
-        image = cv.imread(str(frame(clip, k)))
+    names, pictures = ["start", "end"], []
+    for name, path in zip(names, (first, second)):
+        image = cv.imread(str(path))
         cv.imwrite(str(work / f"{name}.webp"), image, [cv.IMWRITE_WEBP_QUALITY, 101])
         pictures.append(image)
     bake.MEDIA = work
-    leg = placement(*pictures)
-    kept = work / f"{names[0]}--{names[1]}.npy"
+    # Where the second picture sits in the first, measured unless given.
+    leg = place or placement(*pictures)
+    kept = work / f"start--end-{leg[0]:.3f}-{leg[1]:.3f}-{leg[2]:.3f}.npy"
     if not kept.exists():
         matches(*pictures, leg, kept)
-    move = bake.Move(names[0], names[1], leg, SimpleNamespace(matches=work, depth=given.depth))
+    if kept.name != "start--end.npy":
+        shutil.copy(kept, work / "start--end.npy")
+    move = bake.Move(*names, leg, SimpleNamespace(matches=work, depth=depth))
     pace = move.pace()
-    count = given.last - given.first + 1
-    size = (480, 270) if given.sheet else (1600, 900)
     move.load(size)
-    tiles = []
+    frames = []
     for n in range(1, count + 1):
         t = float(np.interp(n / (count + 1) * pace[-1], pace, np.linspace(0, 1, 41)))
-        image = move.draw(t)
-        if given.sheet:
-            tiles.append(np.clip(image, 0, 255).astype(np.uint8))
-            continue
-        image = image + 0.3 * (image - bake.smooth(image, 1.4))
-        target = MEDIA / clip["name"] / f"{given.first + n - 1}.webp"
-        shutil.copy(target, work / f"original-{target.name}")
-        Image.fromarray(np.clip(image[..., ::-1], 0, 255).round().astype(np.uint8)).save(target, quality=82, method=4)
-        print("replaced", target.relative_to(ROOT))
+        frames.append(move.draw(t))
+    return frames, pictures
+
+
+def save(image, target):
+    image = image + 0.3 * (image - bake.smooth(image, 1.4))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(image[..., ::-1], 0, 255).round().astype(np.uint8)).save(target, quality=82, method=4)
+    print("wrote", target.relative_to(ROOT))
+
+
+def sheet(path, pictures, frames):
+    small = lambda p: cv.resize(np.clip(p, 0, 255).astype(np.uint8), (480, 270), interpolation=cv.INTER_AREA)
+    tiles = [small(pictures[0]), *map(small, frames), small(pictures[1])]
+    tiles += [tiles[0] * 0] * (-len(tiles) % 4)
+    cv.imwrite(str(path), np.vstack([np.hstack(tiles[i:i + 4]) for i in range(0, len(tiles), 4)]))
+
+
+def main():
+    options = argparse.ArgumentParser()
+    commands = options.add_subparsers(dest="command", required=True)
+    repair = commands.add_parser("repair")
+    repair.add_argument("clip")
+    repair.add_argument("first", type=int)
+    repair.add_argument("last", type=int)
+    join = commands.add_parser("join")
+    join.add_argument("folder")
+    join.add_argument("start_picture")
+    join.add_argument("end_picture")
+    join.add_argument("count", type=int)
+    join.add_argument("--start", type=int, default=1)
+    join.add_argument("--place", help="left,top,size of TO inside FROM, where matching fails")
+    for command in (repair, join):
+        command.add_argument("--depth", type=Path, required=True)
+        command.add_argument("--cache", type=Path, required=True)
+        command.add_argument("--sheet", type=Path)
+    given = options.parse_args()
+    size = (480, 270) if given.sheet else (1600, 900)
+
+    if given.command == "repair":
+        clip = next(c for c in json.loads(LIST.read_text()) if c["name"] == given.clip)
+        assert 1 <= given.first <= given.last <= clip["frames"], "frames must lie inside the clip"
+        ends = frame(clip, given.first - 1), frame(clip, given.last + 1)
+        count = given.last - given.first + 1
+        targets = [MEDIA / clip["name"] / f"{k}.webp" for k in range(given.first, given.last + 1)]
+    else:
+        ends = MEDIA / f"{given.start_picture}.webp", MEDIA / f"{given.end_picture}.webp"
+        count = given.count
+        targets = [MEDIA / given.folder / f"{k}.webp" for k in range(given.start, given.start + count)]
+    place = tuple(map(float, given.place.split(","))) if getattr(given, "place", None) else None
+    frames, pictures = bridge(*ends, count, given.cache, given.depth, size, place)
     if given.sheet:
-        ends = [cv.resize(p, size, interpolation=cv.INTER_AREA) for p in pictures]
-        tiles = [ends[0], *tiles, ends[1]]
-        tiles += [tiles[0] * 0] * (-len(tiles) % 4)
-        cv.imwrite(str(given.sheet), np.vstack([np.hstack(tiles[i:i + 4]) for i in range(0, len(tiles), 4)]))
+        return sheet(given.sheet, pictures, frames)
+    for image, target in zip(frames, targets):
+        if target.exists():
+            shutil.copy(target, given.cache / f"replaced-{target.parent.name}-{target.name}")
+        save(image, target)
 
 
 if __name__ == "__main__":
