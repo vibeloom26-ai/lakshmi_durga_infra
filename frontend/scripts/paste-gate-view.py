@@ -1,0 +1,84 @@
+"""Put the gate picture's view through the opening into the street video's gate, frame
+by frame, so the camera walks up to the same courtyard it will go through.
+
+    python scripts/paste-gate-view.py public/walkthrough/residential OUT 14 24 [write]
+
+fades the courtyard in from frame 14 until it is fully in at 24, up to frame 36, and saves
+previews in OUT; with "write" it also replaces the frames. Start from the original video
+frames (git), then redo the move into the gate:
+
+    python scripts/repair-walk-frames.py join street-walk street-walk/36 04b-gate-open 14 \
+        --start 37 --place 0.170,0.372,0.4375
+"""
+import sys
+from pathlib import Path
+
+import cv2 as cv
+import numpy as np
+
+media, out = Path(sys.argv[1]), Path(sys.argv[2])
+first, full = int(sys.argv[3]), int(sys.argv[4])  # fade in from FIRST, fully in by FULL
+write = len(sys.argv) > 5 and sys.argv[5] == "write"
+LEFT, TOP, SIZE = 0.170, 0.372, 0.4375  # where 04b sits in frame 36, from lamps and light strips
+read = lambda name: cv.imread(str(media / f"{name}.webp"))
+gate = read("04b-gate-open")
+H, W = gate.shape[:2]
+place = np.array([[SIZE, 0, LEFT * W], [0, SIZE, TOP * H], [0, 0, 1]])
+
+# Only the view through the opening, between the video's own doors and under its
+# ceiling, in frame 36; the floor just inside the gate stays the video's.
+def opening(size):
+    w, h = size
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    x, y = xx / w, yy / h
+    ramp = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1)
+    return (ramp(x, 0.306, 0.314) * (1 - ramp(x, 0.424, 0.432)) * ramp(y, 0.556, 0.566)
+            * (1 - ramp(y, 0.775, 0.81))).astype(np.float32)
+mask36 = opening((W, H))
+
+sift = cv.SIFT_create(4000)
+home = read("street-walk/36")
+area = np.zeros(home.shape[:2], np.uint8)
+area[int(0.30 * H) :, int(0.05 * W) : int(0.75 * W)] = 255  # the gate and the wall around it
+kh, dh = sift.detectAndCompute(cv.cvtColor(home, cv.COLOR_BGR2GRAY), area)
+matcher = cv.BFMatcher()
+
+# Colour: compare the same stone pillars and ceiling in both pictures.
+warped = cv.warpPerspective(gate, place, (W, H)).astype(np.float32)
+same = np.zeros((H, W), bool)
+for u0, v0, u1, v1 in ((0.01, 0.25, 0.10, 0.9), (0.87, 0.3, 0.92, 0.9), (0.2, 0.31, 0.75, 0.38)):
+    x0, x1 = int((LEFT + u0 * SIZE) * W), int((LEFT + u1 * SIZE) * W)
+    y0, y1 = int((TOP + v0 * SIZE) * H), int((TOP + v1 * SIZE) * H)
+    same[y0:y1, x0:x1] = True
+gain = np.clip(np.median(home[same].astype(np.float32) + 1, 0) / np.median(warped[same] + 1, 0), 0.8, 1.2)
+print("colour gain", np.round(gain, 3))
+
+step = np.eye(3)
+previous, kp, dp = home, kh, dh
+for k in range(36, first - 1, -1):
+    frame = read(f"street-walk/{k}")
+    if k < 36:
+        # Chain frame to frame: neighbours always match well.
+        kf, df = sift.detectAndCompute(cv.cvtColor(frame, cv.COLOR_BGR2GRAY), None)
+        pairs = [a for a, b in matcher.knnMatch(dp, df, k=2) if a.distance < 0.75 * b.distance]
+        src = np.float32([kp[p.queryIdx].pt for p in pairs])
+        dst = np.float32([kf[p.trainIdx].pt for p in pairs])
+        h, inl = cv.findHomography(src, dst, cv.RANSAC, 3.0)
+        step = h @ step
+        # Keep only points of the gate area for the next step.
+        inside = cv.perspectiveTransform(np.float32([[0.05 * W, 0.30 * H], [0.75 * W, H]])[None], step)[0]
+        a = np.zeros(frame.shape[:2], np.uint8)
+        x0, y0 = np.clip(inside[0], 0, [W, H]).astype(int)
+        x1, y1 = np.clip(inside[1], 0, [W, H]).astype(int)
+        a[y0:y1, x0:x1] = 255
+        kp, dp = sift.detectAndCompute(cv.cvtColor(frame, cv.COLOR_BGR2GRAY), a)
+        print(f"{k}: {int(inl.sum())}/{len(pairs)} matches")
+    share = np.clip((k - first) / max(1, full - first), 0, 1)
+    share = share * share * (3 - 2 * share)
+    M = step @ place
+    paste = cv.warpPerspective(np.clip(gate * gain, 0, 255).astype(np.uint8), M, (W, H), flags=cv.INTER_LANCZOS4)
+    alpha = cv.warpPerspective(mask36, step, (W, H))[..., None] * share
+    result = (frame * (1 - alpha) + paste * alpha).round().astype(np.uint8)
+    cv.imwrite(str(out / f"{k}.png"), result)
+    if write:
+        cv.imwrite(str(media / f"street-walk/{k}.webp"), result, [cv.IMWRITE_WEBP_QUALITY, 82])
