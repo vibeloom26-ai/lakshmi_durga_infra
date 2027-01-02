@@ -198,7 +198,8 @@ class Move:
             border = np.minimum(np.minimum(x, 1 - x) * ASPECT, np.minimum(y, 1 - y))
             self.sides.append((image, near, rest, np.exp(-((steep * 4) ** 2)) + 1e-4, np.clip(border / 0.06, 0.002, 1)))
 
-    def draw(self, t):
+    def draw(self, t, mix=(0.2, 0.6)):
+        """The view at t; the two pictures are joined from mix[0] over the next mix[1] of the move."""
         x, y = self.grid
         h, w = x.shape
         views, held = [], []
@@ -233,7 +234,7 @@ class Move:
             hold = smooth(np.clip(dense / 0.3, 0, 1), 1.2) * sample(border, mx, my)
             views.append(cv.remap(image, mx * w - 0.5, my * h - 0.5, cv.INTER_CUBIC, borderMode=cv.BORDER_REPLICATE))
             held.append(hold + 1e-5)
-        turn = np.clip((t - 0.2) / 0.6, 0, 1)
+        turn = np.clip((t - mix[0]) / mix[1], 0, 1)
         turn = turn * turn * (3 - 2 * turn)
         # Slide what still disagrees together before joining, so nothing shows double.
         if 0 < turn < 1:

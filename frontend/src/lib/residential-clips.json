@@ -2,24 +2,30 @@
   {
     "name": "street-walk",
     "from": "01-exterior",
-    "to": "04b-gate-open",
+    "to": "04-front-gate",
     "frames": 50
   },
   {
     "name": "gate-in",
-    "from": "04b-gate-open",
-    "to": "04c-courtyard",
-    "frames": 24
+    "from": "04-front-gate",
+    "to": "04c-clear-courtyard",
+    "frames": 22
   },
   {
     "name": "courtyard-walk",
-    "from": "04c-courtyard",
-    "to": "04d-building-entrance",
-    "frames": 24
+    "from": "04c-clear-courtyard",
+    "to": "05-courtyard-turn",
+    "frames": 16
+  },
+  {
+    "name": "courtyard-turn",
+    "from": "05-courtyard-turn",
+    "to": "05b-building-entrance",
+    "frames": 16
   },
   {
     "name": "gate-walk",
-    "from": "04d-building-entrance",
+    "from": "05b-building-entrance",
     "to": "09-approach-elevator",
     "frames": 40
   },

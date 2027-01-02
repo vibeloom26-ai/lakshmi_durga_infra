@@ -9,7 +9,7 @@ than 0 0 fade it in from frame FIRST until it is fully in at FULL instead, and l
 first picture alone. Start from the original video frames (git), then redo the move into
 the gate:
 
-    python scripts/repair-walk-frames.py join street-walk street-walk/36 04b-gate-open 14 \
+    python scripts/repair-walk-frames.py join street-walk street-walk/36 04-front-gate 14 \
         --start 37 --place 0.170,0.372,0.4375
 """
 import sys
@@ -21,9 +21,9 @@ import numpy as np
 media, out = Path(sys.argv[1]), Path(sys.argv[2])
 first, full = int(sys.argv[3]), int(sys.argv[4])  # fade in from FIRST, fully in by FULL
 write = len(sys.argv) > 5 and sys.argv[5] == "write"
-LEFT, TOP, SIZE = 0.170, 0.372, 0.4375  # where 04b sits in frame 36, from lamps and light strips
+LEFT, TOP, SIZE = 0.170, 0.372, 0.4375  # where 04-front-gate sits in frame 36, from lamps and light strips
 read = lambda name: cv.imread(str(media / f"{name}.webp"))
-gate = read("04b-gate-open")
+gate = read("04-front-gate")
 H, W = gate.shape[:2]
 place = np.array([[SIZE, 0, LEFT * W], [0, SIZE, TOP * H], [0, 0, 1]])
 
@@ -62,7 +62,7 @@ def opening(edges):
     left, right = l0 + (l1 - l0) * along, r0 + (r1 - r0) * along
     side = 6 / W  # keep clear of the doors' own edges
     return (ramp(x, left + side, left + 2 * side) * (1 - ramp(x, right - 2 * side, right - side))
-            * ramp(y, 0.594, 0.604) * (1 - ramp(y, 0.775, 0.81))).astype(np.float32)
+            * ramp(y, 0.594, 0.604) * (1 - ramp(y, 0.845, 0.875))).astype(np.float32)
 
 sift = cv.SIFT_create(4000)
 home = read("street-walk/36")
@@ -105,7 +105,15 @@ for k in range(36, max(first, 1) - 1 if first else -1, -1):
     share = np.clip((k - first) / max(1, full - first), 0, 1) if full else 1.0
     share = share * share * (3 - 2 * share)
     M = step @ place
-    paste = cv.warpPerspective(np.clip(gate * gain, 0, 255).astype(np.uint8), M, (W, H), flags=cv.INTER_LANCZOS4)
+    # The gate picture stops at 0.81 in frame 36, above the video's planter kerb: carry its
+    # floor on down to the threshold, its last rows repeated and smoothed sideways into
+    # plain polished floor.
+    source = np.clip(gate * gain, 0, 255).astype(np.uint8)
+    paste = cv.warpPerspective(source, M, (W, H), flags=cv.INTER_LANCZOS4, borderMode=cv.BORDER_REPLICATE)
+    beyond = 1 - cv.warpPerspective(np.ones((H, W), np.float32), M, (W, H))
+    beyond = cv.GaussianBlur(beyond, (0, 0), 4)[..., None]
+    smooth = cv.GaussianBlur(paste, (0, 0), sigmaX=18, sigmaY=3)
+    paste = (paste * (1 - beyond) + smooth * beyond).astype(np.float32)
     edges = door_edges(k)
     alpha = cv.warpPerspective(opening(edges), step, (W, H))[..., None] * share
     result = (frame * (1 - alpha) + paste * alpha).round().astype(np.uint8)

@@ -9,8 +9,9 @@ near things past far things, so nothing shows double.
                            (frame 0 is the clip's starting picture, N + 1 its end picture)
   join FOLDER FROM TO N    N new frames FOLDER/START.webp onwards, from picture FROM to
                            picture TO, both named as in the media folder, for example
-                           "street-walk/36" or "04c-courtyard" [--start 1]
+                           "street-walk/36" or "04c-clear-courtyard" [--start 1]
                            [--place LEFT,TOP,SIZE where TO sits in FROM, if matching fails]
+                           [--mix START,LENGTH of the join, default 0.2,0.6]
 
 Check the printed fit, then the preview: most matches should land within 5 px. Two views
 that disagree about the building cannot be joined this way; they need a new clip.
@@ -82,7 +83,8 @@ def matches(a, b, leg, path):
     try:
         import torch
         from torchvision.models.optical_flow import Raft_Large_Weights, raft_large
-    except (ImportError, RuntimeError) as problem:
+    # A broken install fails with RuntimeError the first time and AttributeError after.
+    except (ImportError, RuntimeError, AttributeError) as problem:
         print(f"RAFT unavailable ({problem}); matching with DIS")
         flow = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM)
         flow.setFinestScale(0)
@@ -97,8 +99,12 @@ def matches(a, b, leg, path):
     np.save(path, pair.permute(0, 2, 3, 1).numpy())
 
 
-def bridge(first, second, count, cache, depth, size=(1600, 900), place=None):
-    """count frames of a 3D move from picture file first to picture file second."""
+def bridge(first, second, count, cache, depth, size=(1600, 900), place=None, mix=(0.2, 0.6)):
+    """count frames of a 3D move from picture file first to picture file second.
+
+    mix: where the two pictures are joined, start and length as shares of the move; a
+    shorter join shows what the two disagree on double for fewer frames.
+    """
     # The move code reads pictures by name from one folder; give it the two ends.
     work = cache / f"{first.parent.name}-{first.stem}--{second.parent.name}-{second.stem}"
     work.mkdir(parents=True, exist_ok=True)
@@ -121,7 +127,7 @@ def bridge(first, second, count, cache, depth, size=(1600, 900), place=None):
     frames = []
     for n in range(1, count + 1):
         t = float(np.interp(n / (count + 1) * pace[-1], pace, np.linspace(0, 1, 41)))
-        frames.append(move.draw(t))
+        frames.append(move.draw(t, mix))
     return frames, pictures
 
 
@@ -153,6 +159,7 @@ def main():
     join.add_argument("count", type=int)
     join.add_argument("--start", type=int, default=1)
     join.add_argument("--place", help="left,top,size of TO inside FROM, where matching fails")
+    join.add_argument("--mix", default="0.2,0.6", help="start,length of the join between the two pictures")
     for command in (repair, join):
         command.add_argument("--depth", type=Path, required=True)
         command.add_argument("--cache", type=Path, required=True)
@@ -171,7 +178,8 @@ def main():
         count = given.count
         targets = [MEDIA / given.folder / f"{k}.webp" for k in range(given.start, given.start + count)]
     place = tuple(map(float, given.place.split(","))) if getattr(given, "place", None) else None
-    frames, pictures = bridge(*ends, count, given.cache, given.depth, size, place)
+    mix = tuple(map(float, getattr(given, "mix", "0.2,0.6").split(",")))
+    frames, pictures = bridge(*ends, count, given.cache, given.depth, size, place, mix)
     if given.sheet:
         return sheet(given.sheet, pictures, frames)
     for image, target in zip(frames, targets):

@@ -26,9 +26,10 @@ export const residentialScenes = [
   scene("02-street-approach", 0),
   scene("03-pavement-turn", 0),
   scene("04-front-gate", 1),
-  scene("04b-gate-open", 1),
-  scene("04c-courtyard", 2),
-  scene("04d-building-entrance", 2),
+  scene("04b-in-gateway", 1),
+  scene("04c-clear-courtyard", 2),
+  scene("05-courtyard-turn", 2),
+  scene("05b-building-entrance", 2),
   scene("06-inside-gate", 2),
   scene("07-glass-doorway", 3),
   scene("08-lift-lobby", 3),
@@ -69,11 +70,14 @@ const leg = (left: number, top: number, size: number, weight: number): WalkLeg =
 export const residentialLegs: WalkLeg[] = [
   leg(0.1, 0.52, 0.54, 0.8),
   leg(0.009, 0.261, 0.666, 0.6),
-  leg(0.021, 0.065, 0.863, 0.26),
-  leg(0.098, 0.078, 0.821, 0.27),
-  // Through the open gate, then across the courtyard: both walked by clips.
-  leg(0, 0, 1, 0.95),
-  leg(0, 0, 1, 0.95),
+  // The street video ends at the gate picture, so this last step takes in the walk up to it.
+  leg(0.021, 0.065, 0.863, 0.53),
+  // Through the gateway and out under its ceiling, then across the clear courtyard and
+  // round to the building's entrance: all three walked by clips.
+  leg(0.167, 0.341, 0.672, 0.6),
+  leg(0.008, 0.005, 0.987, 0.15),
+  leg(0.111, 0.046, 0.878, 0.8),
+  leg(0.287, 0.044, 0.915, 0.8),
   leg(0.208, 0.236, 0.588, 0.55),
   leg(0.113, 0.133, 0.776, 0.32),
   leg(0.069, 0.083, 0.867, 0.24),
