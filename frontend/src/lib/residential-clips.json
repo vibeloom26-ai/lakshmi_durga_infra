@@ -46,7 +46,13 @@
     "name": "stairs-walk",
     "from": "21-kitchen",
     "to": "25-stair-foot",
-    "frames": 56
+    "frames": 56,
+    "upright": {
+      "first": 28,
+      "last": 39,
+      "x": 0.8,
+      "ease": 6
+    }
   },
   {
     "name": "stair-climb",

@@ -186,12 +186,16 @@ function createRenderer(canvas: HTMLCanvasElement, { legs, motion }: WalkRoute) 
       gl.bindTexture(gl.TEXTURE_2D, to);
       gl.uniform3fv(uniform.next, leg.next);
       gl.uniform3fv(uniform.view, walkView(leg.next, t));
-      // Fill the screen like object-fit: cover. On upright screens, lean towards the way ahead.
+      // Fill the screen like object-fit: cover. On upright screens, look where the leg says,
+      // or lean towards the way ahead.
       const shape = width / height / (16 / 9);
       const wide = Math.min(1, shape);
       const lean = Math.sin(Math.PI * t);
       const middle = leg.next[0] + leg.next[2] / 2;
-      const x = Math.min(1 - wide / 2, Math.max(wide / 2, 0.5 + (middle - 0.5) * lean));
+      const aim = leg.focus
+        ? leg.focus[0] + (leg.focus[1] - leg.focus[0]) * t
+        : 0.5 + (middle - 0.5) * lean;
+      const x = Math.min(1 - wide / 2, Math.max(wide / 2, aim));
       gl.uniform2f(uniform.window, wide, Math.min(1, 1 / shape));
       gl.uniform2f(uniform.centre, leg.lift ? 0.5 : x, 0.5);
       gl.uniform1f(uniform.t, t);

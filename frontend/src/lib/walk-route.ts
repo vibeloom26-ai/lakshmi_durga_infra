@@ -8,6 +8,11 @@ export type WalkLeg = {
   weight: number;
   /** The lift doors slide apart instead of the camera moving. */
   lift?: boolean;
+  /**
+   * Upright screens show only a slice of each picture. Where to centre it at the start and
+   * end of the leg, as a fraction of the width, in place of the middle.
+   */
+  focus?: [number, number];
 };
 
 export type WalkScene = { src: string; room: number; name: string };
@@ -28,7 +33,22 @@ export type WalkClip = {
   frames: number;
   /** Where the clip cuts to another view after this still: turn sideways to it instead. */
   turnAfter?: number;
+  /**
+   * Stills first to last hold what matters off to one side, say a doorway beside a wall
+   * that fills the middle. Upright screens look towards x (0 to 1) there, easing over
+   * `ease` stills either side.
+   */
+  upright?: { first: number; last: number; x: number; ease: number };
 };
+
+/** Where an upright screen centres still k of a clip (0 is the picture it starts from). */
+export function uprightFocus({ upright }: WalkClip, k: number) {
+  if (!upright) return 0.5;
+  const { first, last, x, ease } = upright;
+  const away = k < first ? first - k : k > last ? k - last : 0;
+  const share = Math.max(0, 1 - away / (ease + 1));
+  return 0.5 + (x - 0.5) * share * share * (3 - 2 * share);
+}
 
 /** Puts filmed movement between the pictures it joins, in place of the legs it covers. */
 export function withClips(pictures: WalkScene[], moves: WalkLeg[], clips: WalkClip[], folder: string) {
@@ -45,13 +65,20 @@ export function withClips(pictures: WalkScene[], moves: WalkLeg[], clips: WalkCl
     const end = at(clip.to);
     const distance = moves.slice(i, end).reduce((sum, { weight }) => sum + weight, 0);
     const weight = Math.max(0.8, distance) / (clip.frames + 1);
+    // Leg k goes from still k - 1 to still k; only clips that ask for it get a focus.
+    const focus = (k: number): Pick<WalkLeg, "focus"> =>
+      clip.upright ? { focus: [uprightFocus(clip, k - 1), uprightFocus(clip, k)] } : {};
     for (let k = 1; k <= clip.frames; k++) {
       const { room, name } = pictures[i + Math.round((k / (clip.frames + 1)) * (end - i))]!;
       scenes.push({ src: `${folder}/${clip.name}/${k}.webp`, room, name });
       // The clip itself moves, so the camera's window stays put.
-      legs.push(k - 1 === clip.turnAfter ? { next: [0.8, 0, 1], weight: 0.5 } : { next: [0, 0, 1], weight });
+      legs.push(
+        k - 1 === clip.turnAfter
+          ? { next: [0.8, 0, 1], weight: 0.5 }
+          : { next: [0, 0, 1], weight, ...focus(k) },
+      );
     }
-    legs.push({ next: [0, 0, 1], weight });
+    legs.push({ next: [0, 0, 1], weight, ...focus(clip.frames + 1) });
     i = end - 1;
   }
   return { scenes, legs };
